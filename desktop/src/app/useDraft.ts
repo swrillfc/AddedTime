@@ -6,6 +6,9 @@ const keyOf = (key: string) => ['draft', key]
 /** Whether a form left something unsaved, for pages that depend on it. */
 export const hasDraft = (client: QueryClient, key: string) => client.getQueryData(keyOf(key)) !== undefined
 
+/** Whether any form did, for what would lose it. */
+export const hasAnyDraft = (client: QueryClient) => client.getQueriesData({ queryKey: ['draft'] }).length > 0
+
 /**
  * Form state that outlives the page, so looking something up elsewhere does not
  * lose what was typed. Kept in memory until it is saved or cleared. Until

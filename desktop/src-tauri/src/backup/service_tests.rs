@@ -130,3 +130,26 @@ async fn quitting_backs_up_only_what_no_backup_has() {
     assert!(!backups.back_up_if_changed().await.unwrap());
     assert!(!documents.exists());
 }
+
+#[tokio::test]
+async fn an_update_waits_for_a_backup() {
+    let (_data, home, pool, backups) = setup(Ok(None)).await;
+    backups.save_before_update(&pool).await.unwrap();
+    // Kept until the owner deletes it, unlike the automatic ones.
+    assert!(!only_file(&home).to_str().unwrap().contains(" auto"));
+
+    // One place that works is enough.
+    let lost = Place { id: "/usb".into(), kind: PlaceKind::Folder, path: "/no/such/drive".into() };
+    let mac = backups.status().unwrap().places[0].clone();
+    backups.set_places(vec![lost.clone(), mac]).unwrap();
+    backups.save_before_update(&pool).await.unwrap();
+
+    // It worked there once, but not now.
+    backups.set_places(vec![lost]).unwrap();
+    let error = backups.save_before_update(&pool).await.unwrap_err().to_string();
+    assert!(error.starts_with("No backup could be saved, so nothing was installed. "), "{error}");
+
+    // Backups are off, which the backup page already warns about.
+    backups.set_places(vec![]).unwrap();
+    backups.save_before_update(&pool).await.unwrap();
+}

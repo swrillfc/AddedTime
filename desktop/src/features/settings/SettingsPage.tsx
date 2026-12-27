@@ -7,6 +7,7 @@ import { VenuesPage } from '@/features/venues/VenuesPage'
 import { cn } from '@/lib/utils'
 import { RefereePage } from './Referee'
 import { TaxonomyTable } from './TaxonomyTable'
+import { UpdatesPage } from './UpdatesPage'
 
 /** The entries that are not simple lists. */
 const PAGES = [
@@ -14,6 +15,7 @@ const PAGES = [
   { key: 'you', label: 'Your Details', page: RefereePage },
   { key: 'venues', label: 'Venues', page: VenuesPage },
   { key: 'templates', label: 'Report Templates', page: TemplatesPage },
+  { key: 'updates', label: 'Updates', page: UpdatesPage },
 ]
 
 export function SettingsPage() {

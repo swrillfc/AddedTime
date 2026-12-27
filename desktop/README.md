@@ -20,7 +20,37 @@ A private Mac app for a football referee: assignments, match reports, pay, taxes
 
 The finished app is `src-tauri/target/release/bundle/macos/Added Time Desktop.app`. Drag it to Applications.
 
-It is signed for local use only, not with an Apple developer certificate. It opens normally on the Mac that built it. If you copy it to another Mac, that Mac will ask you to allow it in System Settings, Privacy & Security.
+A copy built this way is signed for local use only, not with an Apple developer certificate. It opens normally on the Mac that built it. If you copy it to another Mac, that Mac will ask you to allow it in System Settings, Privacy & Security.
+
+## Releases
+
+A copy downloaded from [Releases](https://github.com/swrillfc/AddedTime/releases) is signed with an Apple Developer ID and updates itself. Move it to Applications before opening it: a Mac does not let an app replace itself in Downloads. When a new version is out, the sidebar says so. Installing it makes a backup first.
+
+A copy you build yourself never updates itself.
+
+### Set up once
+
+In the repository on GitHub, open Settings, Secrets and variables, Actions, and add these repository secrets. Never put them in a file here, in an issue or in a chat.
+
+| Secret | Where it comes from |
+|---|---|
+| `APPLE_CERTIFICATE` | A Developer ID Application certificate, exported from Keychain Access with its private key as `certificate.p12`, then `base64 -i certificate.p12 \| pbcopy` |
+| `APPLE_CERTIFICATE_PASSWORD` | The password you chose for that export |
+| `APPLE_API_ISSUER` | App Store Connect, Users and Access, Integrations: the Issuer ID above the list of team keys |
+| `APPLE_API_KEY` | The Key ID of a new team key with Developer access |
+| `APPLE_API_KEY_CONTENT` | The text inside that key's `.p8` file. It can be downloaded only once |
+| `TAURI_SIGNING_PRIVATE_KEY` | `npx tauri signer generate -w ~/.tauri/added-time.key`, then the text inside `~/.tauri/added-time.key` |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The password you chose for that key. It cannot be empty |
+| `UPDATE_PUBLIC_KEY` | The text inside `~/.tauri/added-time.key.pub` |
+
+Keep `added-time.key` and its password somewhere safe as well. Without them, no copy already installed can be updated, and the next version has to be downloaded by hand.
+
+### Make a release
+
+1. Raise `version` in `src-tauri/Cargo.toml`, run `cargo check` in `src-tauri/`, and write what is new in `release-notes.md`. Commit and push.
+2. Tag it with the same version: `git tag desktop-v0.2.0 && git push origin desktop-v0.2.0`
+3. GitHub tests, builds, signs and notarises it, and makes a draft release. Download the `.dmg` from the draft and try it.
+4. Publish the draft. Installed copies see it within a day. Do not mark it as a pre-release: the app does not look at those.
 
 ## Your data
 

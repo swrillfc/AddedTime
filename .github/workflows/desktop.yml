@@ -1,0 +1,94 @@
+name: Desktop app
+
+# Every push that touches the app is tested and built on a Mac. A tag such as
+# desktop-v0.2.0 also makes a signed release, as a draft for the owner to publish.
+on:
+  push:
+    branches: ['**']
+    tags: ['desktop-v*']
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+
+defaults:
+  run:
+    working-directory: desktop
+
+jobs:
+  check:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: cargo test --locked
+        working-directory: desktop/src-tauri
+      - run: cargo clippy --locked --all-targets -- -D warnings
+        working-directory: desktop/src-tauri
+      - run: npx tauri build --debug --bundles app
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: check
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: The tag has to match the version in Cargo.toml
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)
+          if [ "$TAG" != "desktop-v$version" ]; then
+            echo "::error::The tag is $TAG, but Cargo.toml says $version."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Build, sign and notarise
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: Developer ID Application
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY_CONTENT }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          UPDATE_PUBLIC_KEY: ${{ secrets.UPDATE_PUBLIC_KEY }}
+        run: |
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_API_ISSUER APPLE_API_KEY APPLE_API_KEY_CONTENT \
+            TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD UPDATE_PUBLIC_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The secret $name is missing. See Releases in desktop/README.md."
+              missing=1
+            fi
+          done
+          [ -z "${missing:-}" ] || exit 1
+          export APPLE_API_KEY_PATH="$RUNNER_TEMP/apple-api-key.p8"
+          trap 'rm -f "$APPLE_API_KEY_PATH"' EXIT
+          (umask 077 && printf '%s\n' "$APPLE_API_KEY_CONTENT" > "$APPLE_API_KEY_PATH")
+          key=$(jq -n '{plugins: {updater: {pubkey: env.UPDATE_PUBLIC_KEY}}}')
+          npx tauri build --target universal-apple-darwin --config src-tauri/tauri.release.conf.json --config "$key"
+      - name: Make the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/draft-release.sh src-tauri/target/universal-apple-darwin/release/bundle

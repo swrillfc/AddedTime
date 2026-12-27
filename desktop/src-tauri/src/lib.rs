@@ -1,12 +1,14 @@
 mod backup;
 mod db;
 mod report_output;
+mod updates;
 
 use tauri::Manager;
 
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // Not preloaded: the page opens the database, so a failure can be shown in the window.
         .plugin(tauri_plugin_sql::Builder::default().add_migrations(db::DB_URL, db::migrations()).build())
         .setup(|app| {
@@ -30,6 +32,9 @@ pub fn run() {
             report_output::open_report_pdf,
             report_output::save_report_pdf,
             report_output::draft_report_email,
+            updates::about_app,
+            updates::check_for_update,
+            updates::install_update,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Added Time Desktop")

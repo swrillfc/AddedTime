@@ -149,8 +149,8 @@ pub struct Backups {
     data_dir: PathBuf,
     home: PathBuf,
     secrets: Box<dyn SecretStore>,
-    /// One backup, import or settings change at a time.
-    busy: Mutex<()>,
+    /// One backup, import, update or settings change at a time.
+    pub(crate) busy: Mutex<()>,
 }
 
 impl Backups {
@@ -225,6 +225,21 @@ impl Backups {
         let _ = places::run(pool, &self.data_dir, &mut config, password.as_deref(), trigger, now).await;
         places::save_config(&self.data_dir, &config)?;
         Ok(self.describe(config))
+    }
+
+    /// Fails if there are places to back up to and none of them got a copy.
+    pub async fn save_before_update(&self, pool: &SqlitePool) -> Result<(), BackupError> {
+        let status = self.back_up(pool, Trigger::Manual).await?;
+        let error = |p: &Place| status.last.get(&p.id).and_then(|l| l.error.clone());
+        if status.places.iter().any(|p| error(p).is_none()) {
+            return Ok(());
+        }
+        match status.places.iter().find_map(error) {
+            Some(e) => {
+                Err(BackupError::Io { detail: format!("No backup could be saved, so nothing was installed. {e}") })
+            }
+            None => Ok(()),
+        }
     }
 
     /// For quitting, when the page is no longer there to do it. True if a backup was tried.

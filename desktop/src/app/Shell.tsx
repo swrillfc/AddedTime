@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { useAutoBackup, useBackupStatus } from '@/backup/useBackup'
 import { cn } from '@/lib/utils'
+import { useNewVersion } from '@/updates/useUpdates'
 import { NAV } from './nav'
 
 export function Shell() {
@@ -39,7 +40,10 @@ export function Shell() {
             </NavLink>
           ))}
         </nav>
-        <BackupTrouble />
+        <div className="mt-auto flex flex-col gap-2 px-6 py-5 text-sm">
+          <NewVersion />
+          <BackupTrouble />
+        </div>
       </aside>
       <main className="min-w-0 flex-1 overflow-y-auto">
         <Outlet />
@@ -48,12 +52,22 @@ export function Shell() {
   )
 }
 
+function NewVersion() {
+  const { data } = useNewVersion()
+  if (!data) return null
+  return (
+    <Link to="/settings/updates" className="hover:underline">
+      Version {data.version} is available
+    </Link>
+  )
+}
+
 /** One quiet line, and only when a chosen place did not get its copy. */
 function BackupTrouble() {
   const { data } = useBackupStatus()
   if (!data?.places.some((p) => data.last[p.id]?.error)) return null
   return (
-    <Link to="/settings/backup" className="mt-auto px-6 py-5 text-sm text-caution hover:underline">
+    <Link to="/settings/backup" className="text-caution hover:underline">
       The last backup had a problem
     </Link>
   )

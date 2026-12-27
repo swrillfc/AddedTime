@@ -2,22 +2,23 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Log assignments with venue, crew and result, record cards, goals and other events, produce a match report from a customizable template, and filter all of it from one bar.
+**Goal:** Log assignments with venue, crew and result, record cards, goals and other events, produce a versioned match report from a customizable template, email it as a PDF, and filter all of it from one bar.
 
 **Architecture:** Rules live in `src/domain/` as plain functions; SQL lives in `src/db/`; screens only combine them. Every list, count and later every total goes through one `matchWhere` function, so they always agree with the filter bar.
 
-**Tech Stack:** Phase 1 stack plus `zustand` 5 for the filter bar.
+**Tech Stack:** Phase 1 stack plus `zustand` 5 for the filter bar, `pdfmake` 0.3 for the report PDF, and `objc2-app-kit` 0.3 (macOS only) for email drafts.
 
 **Spec:** `docs/superpowers/specs/2026-12-27-desktop-app-design.md` and `desktop/src-tauri/migrations/0001_init.sql`
 
 ## Global Constraints
 
 - Phase 2A ships first. No real matches before backup works.
-- **No schema change is needed.** `SCHEMA_VERSION` stays 1.
+- **One schema change:** `0002_report_versions.sql` (Task 5), which only adds. `SCHEMA_VERSION` becomes 2.
 - `src/domain/` imports neither React nor Tauri. All writes go through `db.batch`.
 - The database does not check growing lists, so `src/domain/matches/values.ts` does: statuses `scheduled, completed, cancelled, postponed, abandoned, suspended, forfeit`; surfaces `grass, turf, indoor, other`.
 - Dates show as MM/DD/YYYY in tables and are written out in reports. Times are the match's local time.
-- One new permission: `core:webview:allow-print`.
+- No new permissions. PDF saving and email drafts are Rust commands.
+- The report looks like `docs/superpowers/specs/sample-report/`. Black on white, Liberation Sans (free to bundle, same letter widths as Arial).
 - Speed of entry is a goal: a typical assignment must be loggable with the keyboard alone.
 - No em dashes in interface text. Commits end with the session's attribution lines.
 
@@ -27,22 +28,26 @@
 |---|---|
 | Second caution | Saved as two entries: the second yellow with its own reason, and a red `2CT` linked to the first yellow. The app offers this when the same player gets a second yellow. |
 | Score and goals disagree | A warning, never a block. Many leagues do not record scorers. |
-| Reports | Copy as text, or print (which can also save a PDF). The app does not send anything to a league. |
-| Edited after finalizing | The report shows "Match changed since this report was finalized". Nothing is locked. |
+| Reports | One PDF layout for opening, saving, printing (from Preview) and emailing, plus copy as text. |
+| Versions | "Mark final" makes version 1.0. Editing afterward is allowed; "Issue corrected version" makes 1.1, then 1.2. Drafts are not logged. |
+| Corrections | A one-line reason is required. The app lists what changed, old and new. "Show changes in the PDF" is on by default. |
+| Old versions | Never altered, and their PDFs can be made again at any time. |
+| Email | Opens a draft in the Mac's mail app with the PDF attached. The app never sends. Final versions only. |
+| Email text | Names the match, never players: a wrong address should not expose a minor beyond the attachment. |
 | Missing required items | Block "Mark final", not saving a draft. |
 | Duplicate assignment | Same date, time and field as another match: a warning. |
 
 ## Not in This Plan
 
-Fees and payment filters (phase 3), match workouts and half times (phases 4 and 5), sending reports, importing schedules from ArbiterSports or similar.
+Fees and payment filters (phase 3), match workouts and half times (phases 4 and 5), sending email or submitting reports without the user, importing schedules from ArbiterSports or similar.
 
 ## Review Focus
 
 1. A match on a clock-change weekend, or entered while traveling: the kickoff shown must be the one typed (Task 1).
 2. Player number "00" and "07": kept as typed, and "7" is not "07" (Task 4).
 3. Deleting a venue, field, crew member or match with history: refused or spelled out, never silent (Tasks 2 and 3).
-4. A template edited after a report was started: the report keeps its own copy (Task 5).
-5. A filter that hides everything: says so and offers "Clear filters", rather than looking like lost data (Task 7).
+4. A league renamed, or a template edited, after a report is final: neither counts as a change to the report (Task 6).
+5. A filter that hides everything: says so and offers "Clear filters", rather than looking like lost data (Task 9).
 
 ---
 
@@ -165,9 +170,36 @@ Rules: a card needs a team, a color, a code of that color, and a name or number.
 
 ---
 
-### Task 5: Report rules and text
+### Task 5: Report rules, text and storage
 
-**Files:** Create `src/domain/reports/definition.ts`, `missing.ts`, `render.ts`, `src/db/reports.ts`, with tests.
+**Files:** Create `src/domain/reports/definition.ts`, `missing.ts`, `render.ts`, `src/db/reports.ts`, `src-tauri/migrations/0002_report_versions.sql`, with tests. Modify `src-tauri/src/db.rs`, `src/db/types.ts`, `src/domain/taxonomies/definitions.ts` (league field "Send reports to").
+
+```sql
+ALTER TABLE leagues ADD COLUMN report_email TEXT;        -- one or more addresses, separated by commas
+CREATE TABLE report_versions (                           -- written once, never changed
+  id INTEGER PRIMARY KEY,
+  report_id INTEGER NOT NULL REFERENCES match_reports(id) ON DELETE CASCADE,
+  minor INTEGER NOT NULL CHECK (minor >= 0),             -- shown as 1.<minor>
+  finalized_at INTEGER NOT NULL,
+  reason TEXT,
+  show_changes INTEGER NOT NULL DEFAULT 1 CHECK (show_changes IN (0,1)),
+  definition TEXT NOT NULL CHECK (json_valid(definition)),
+  facts TEXT NOT NULL CHECK (json_valid(facts)),
+  field_values TEXT NOT NULL CHECK (json_valid(field_values)),
+  UNIQUE (report_id, minor),
+  CHECK (minor = 0 OR length(trim(reason)) > 0)
+) STRICT;
+CREATE TRIGGER report_versions_are_final BEFORE UPDATE ON report_versions
+  BEGIN SELECT RAISE(ABORT, 'a final report version cannot be changed'); END;
+CREATE TABLE report_activity (
+  id INTEGER PRIMARY KEY,
+  version_id INTEGER NOT NULL REFERENCES report_versions(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,                                    -- email_drafted, pdf_saved, submitted
+  detail TEXT,                                           -- the addresses, for email_drafted
+  at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX report_activity_version ON report_activity(version_id);
+```
 
 **Interfaces:**
 
@@ -179,33 +211,125 @@ export type ReportField = { id: string; label: string; required: boolean } & (
 export type ReportDefinition = { version: 1; requires: Requirement[]; sections: { id: string; title: string; fields: ReportField[] }[] }
 export const STANDARD: ReportDefinition      // requires kickoff, venue, final_score, player_names_on_cards, red_card_narratives; one section "Comments"
 export function pickTemplate(templates: Template[], match: { leagueId: number | null; ageGroupId: number | null }): Template | null
+export type Named = { id: number; name: string }          // every looked-up name keeps its id
+export type MatchFacts                                     // one match, fully looked up, from getMatchFacts(db, id)
+export type ReportContent = { definition: ReportDefinition; facts: MatchFacts; values: Record<string, string> }
 export type Missing = { where: 'match' | 'events' | 'report'; text: string }
-export function missingItems(def: ReportDefinition, facts: MatchFacts, values: Record<string, string>): Missing[]
-export function renderReport(def: ReportDefinition, facts: MatchFacts, values: Record<string, string>): string
-export function startReport / saveReport / setReportStatus / isStale
+export function missingItems(content: ReportContent): Missing[]
+export function renderText(content: ReportContent): string
+export function startReport(db: Db, matchId: number): Promise<number>
+export function saveReport(db: Db, reportId: number, values: Record<string, string>): Promise<void>
 ```
 
-`pickTemplate` prefers league and age group, then league, then age group, then a template for any match, then `STANDARD`. `MatchFacts` is everything about one match with names already looked up, from `getMatchFacts(db, id)`.
+`pickTemplate` prefers league and age group, then league, then age group, then a template for any match, then `STANDARD`.
 
-- [ ] **Step 1: Write the failing tests:** template choice for each of the five cases; each requirement produces its message and clears when met ("Red card for home #7 needs a narrative"); a cancelled match needs no score; `renderReport` equals a complete expected text for one match with a caution, a second caution, a send-off, two goals and an abandoned half; the report keeps its copy after the template changes; `isStale` turns true after an event is edited; unknown requirement names in stored JSON are ignored, not fatal.
-- [ ] **Step 2: Run.** Expected: FAIL. **Step 3: Implement.** **Step 4: Run.** Expected: PASS.
-- [ ] **Step 5: Commit** as "Add report rules".
+Report order, in text and PDF: score, match facts, officials, goals, cautions and send-offs, a write-up per send-off, injuries and incidents, template sections. A caution's narrative follows its table when there is one. Officials and cautions always appear, with "None" when empty; "Injuries and incidents" says "None reported."; goals are left out when none were recorded.
+
+- [ ] **Step 1: Write the failing tests:** template choice for each of the five cases; each requirement produces its message and clears when met ("Red card for home #7 needs a narrative"); a cancelled match needs no score; `renderText` equals a complete expected text for one match with a caution, a second caution, two goals and an abandoned half; the report keeps its copy after the template changes; unknown requirement names in stored JSON are ignored; updating a stored version is refused by the database; a version 1 database with a league and match migrates to 2 with both intact.
+- [ ] **Step 2: Run.** Expected: FAIL. **Step 3: Implement.** **Step 4: Run both suites.** Expected: PASS.
+- [ ] **Step 5: Commit** as "Add report rules and version storage".
 
 ---
 
-### Task 6: Report builder and template editor
+### Task 6: Versions and changelog
 
-**Files:** Create `src/features/reports/ReportPanel.tsx`, `ReportPrint.tsx`, `TemplatesPage.tsx`, `TemplateEditor.tsx`, with tests. Modify `capabilities/default.json`; add "Report Templates" to Settings.
+**Files:** Create `src/domain/reports/changes.ts`, `src/db/reportVersions.ts`, with tests.
+
+**Interfaces:**
+
+```ts
+export type Change = { item: string; before: string | null; after: string | null }     // null: added or removed
+export function diffReports(before: ReportContent, after: ReportContent): Change[]
+export type Version = { id: number; label: string; finalizedAt: number; reason: string | null; showChanges: boolean
+  content: ReportContent; changes: Change[]; activity: { kind: string; detail: string | null; at: number }[] }
+export function listVersions(db: Db, reportId: number): Promise<Version[]>              // newest first
+export function pendingChanges(db: Db, reportId: number): Promise<Change[]>            // now against the newest version
+export function finalize(db: Db, reportId: number, opts?: { reason: string; showChanges: boolean }): Promise<Version>
+export function logActivity(db: Db, versionId: number, kind: 'email_drafted' | 'pdf_saved' | 'submitted', detail?: string): Promise<void>
+```
+
+Rules: events and crew are matched by row id, so an edited card reads as one change, not a removal and an addition. A looked-up name that differs while its id is the same is not a change. Items are written for a person: "Caution, Lakeside United #4, minute 40+2".
+
+- [ ] **Step 1: Write the failing tests:** a corrected card code gives exactly one change with both labels; an added goal has `before: null`; a removed card has `after: null`; score, kickoff, crew and comment edits each give one change; no edits gives an empty list; renaming the league, venue or an official in Settings gives an empty list, while choosing a different league gives one; the first final is 1.0 with no reason; a second needs a reason ("Say why this version was issued") and at least one change ("Nothing has changed since version 1.0"); the eleventh version is 1.10 and sorts above 1.9; version 1.0 still renders exactly as issued after ten corrections; missing required items block both kinds of final.
+- [ ] **Step 2: Run.** Expected: FAIL. **Step 3: Implement.** Compute changes from the stored content when read; do not store them. **Step 4: Run.** Expected: PASS.
+- [ ] **Step 5: Commit** as "Add report versions and changelog".
+
+---
+
+### Task 7: PDF and email draft
+
+**Files:** Create `src/domain/reports/pdf.ts`, `email.ts`, `src/reports/output.ts`, `src-tauri/src/report_output.rs`, `src/assets/fonts/LiberationSans-{Regular,Bold}.ttf` with its license, and tests. Modify `lib.rs`, `Cargo.toml`.
+
+**Interfaces:**
+
+```ts
+export function reportPdf(version: Version, preparedBy: { name: string; role: string }): TDocumentDefinitions
+export function reportFileName(version: Version): string   // "Match Report 2026-09-12 Lakeside United vs Ridgeview FC v1.1.pdf"
+export function reportEmail(version: Version, preparedBy: { name: string }): { to: string[]; subject: string; body: string }
+export function openPdf(version: Version): Promise<void>    // opens in Preview
+export function savePdf(version: Version): Promise<boolean>
+export function draftEmail(version: Version, email: { to: string[]; subject: string; body: string }): Promise<'opened' | 'noMailApp'>
+```
+
+```rust
+#[tauri::command] fn open_report_pdf(file_name: String, bytes: Vec<u8>) -> Result<(), String>
+#[tauri::command] fn save_report_pdf(file_name: String, bytes: Vec<u8>) -> Result<bool, String>       // save dialog
+#[tauri::command] fn draft_report_email(to: Vec<String>, subject: String, body: String, file_name: String, bytes: Vec<u8>) -> Result<EmailResult, String>
+```
+
+`to` is the league's "Send reports to", else the assigner's email, else empty. The referee's name comes from Settings, asked for once, before the first final.
+
+```
+Subject: Match Report: Lakeside United vs. Ridgeview FC, September 12, 2026 (game 20418)
+Subject: Corrected Match Report: ... (for 1.1 and later)
+
+Hello,
+
+Attached is my match report for Lakeside United vs. Ridgeview FC, played September 12, 2026 (Piedmont Youth League, U16 Boys, game 20418).
+
+This is version 1.1 and replaces version 1.0. Reason: I recorded the wrong code on the card.    <- corrected versions only
+
+Alex Sample
+Referee
+```
+
+On macOS the draft uses `NSSharingService` with `ComposeEmail`: `setRecipients`, `setSubject`, then `performWithItems` with the body and the PDF's file URL, on the main thread, after `canPerformWithItems`. If that says no, or on any other system, return `noMailApp`; the page then offers "Save PDF" and "Copy email text".
+
+PDFs handed to Preview or Mail go in `outbox/` in the data folder. Files older than 7 days are removed at startup, and `outbox/` is never part of a backup.
+
+- [ ] **Step 1: Write the failing tests:** the text extracted from a real generated PDF contains the score, every official, card and narrative; a version 1.1 PDF says "Replaces version 1.0" and lists the change, and omits the list when `showChanges` is off; accented and Polish names (`Muñoz`, `Łukasz`) survive; an ordinary match (3 officials, 3 goals, 4 cards, one narrative) is one page; a 6,000 character narrative flows onto further pages with the footer on each; `/`, `:` and leading dots in team names cannot escape the folder or break the name; the email matches the text above for 1.0 and 1.1, and contains no player name; several addresses are split and bad ones refused; opening a draft logs `email_drafted` with the addresses, `noMailApp` logs nothing; cleanup removes only old files inside `outbox/`.
+- [ ] **Step 2: Run both suites.** Expected: FAIL. **Step 3: Implement.** Load pdfmake only when first needed. Set its URL and local access policies to refuse everything. **Step 4: Run both suites, build, and compare the rendered PDF with the sample by eye.** Expected: PASS.
+- [ ] **Step 5: Commit** as "Add report PDF and email drafts".
+
+---
+
+### Task 8: Report builder and template editor
+
+**Files:** Create `src/features/reports/ReportPanel.tsx`, `Changelog.tsx`, `EmailDialog.tsx`, `TemplatesPage.tsx`, `TemplateEditor.tsx`, with tests. Add "Report Templates" to Settings.
 
 The match page has three tabs: Details, Events, Report. The Report tab shows the template's fields on the left and the live report text on the right, with missing items above as links to the place that fixes each one.
 
-- [ ] **Step 1: Write the failing tests:** typing saves the draft and it is there after leaving and returning; "Mark final" is disabled while items are missing and says how many; clicking a missing card narrative opens that event; Copy puts exactly `renderReport`'s text on the clipboard; Print calls `window.print`; a template can be created from the standard one, given a league, extended with a required choice field and reordered; two templates for the same league and age group are refused; an in-use template can be archived, and old reports still open.
-- [ ] **Step 2: Run.** Expected: FAIL. **Step 3: Implement.** Save drafts 500 ms after typing stops and on leaving. Print styles are black on white and hide everything but the report. **Step 4: Run, build, and screenshot at both sizes, plus the print view.** Expected: PASS.
+```
+ Report    Final, version 1.1            [Email report] [Open PDF] [Save PDF] [Copy text]
+
+ 2 changes since version 1.1                                   [Issue corrected version]
+   Final score                      2 : 1    to  2 : 2
+   Goal, Ridgeview FC #11, minute 80   added
+
+ Changelog
+   1.1   September 14, 2026, 9:05 AM    I recorded the wrong code on the card.   [Open PDF]
+         Caution, Lakeside United #4, minute 40+2     D  to  FRD
+         Email draft opened to reports@example.com, September 14, 9:07 AM
+   1.0   September 12, 2026, 4:45 PM    First final report                       [Open PDF]
+```
+
+- [ ] **Step 1: Write the failing tests:** typing saves the draft and it is there after leaving and returning; "Mark final" is disabled while items are missing and says how many; clicking a missing card narrative opens that event; editing a card after 1.0 shows the pending change on the Report tab and a "Corrections not issued" mark in the match list; issuing 1.1 asks for a reason; the changelog shows versions newest first with changes, reasons and email drafts; emailing with changes pending warns "This sends version 1.1, without your 2 newer changes"; the address, subject and body can be edited before the draft opens; without a mail app, the fallback buttons appear; the page says "Email draft opened", never "Sent"; "Mark as submitted" is a separate button; Copy puts exactly `renderText`'s text on the clipboard; a template can be created from the standard one, given a league, extended with a required choice field and reordered; two templates for the same league and age group are refused; an in-use template can be archived; deleting a match says how many report versions go with it.
+- [ ] **Step 2: Run.** Expected: FAIL. **Step 3: Implement.** Save drafts 500 ms after typing stops and on leaving. **Step 4: Run, build, and screenshot at both sizes.** Expected: PASS.
 - [ ] **Step 5: Commit** as "Add report builder".
 
 ---
 
-### Task 7: Filter bar and dashboard
+### Task 9: Filter bar and dashboard
 
 **Files:** Create `src/domain/filters.ts`, `src/app/filterStore.ts`, `src/app/FilterBar.tsx`, `src/features/dashboard/DashboardPage.tsx`, with tests. Modify `src/db/matches.ts`, `Shell.tsx`.
 
@@ -231,10 +355,10 @@ Dashboard: next five assignments; completed matches without a final report; matc
 
 ---
 
-### Task 8: Run it for real
+### Task 10: Run it for real
 
-- [ ] **Step 1: In the packaged Linux build,** log a match with crew, a second caution and a send-off; finalize its report; quit; reopen; filter to "Red card issued"; confirm it is there.
-- [ ] **Step 2: Back up, import, and confirm** the match, events, crew and report all return.
+- [ ] **Step 1: In the packaged Linux build,** log a match with crew, a second caution and a send-off; finalize its report; correct a card and issue version 1.1; quit; reopen; filter to "Red card issued"; confirm it is there.
+- [ ] **Step 2: Back up, import, and confirm** the match, events, crew, report and both versions all return.
 - [ ] **Step 3: Load 1,500 generated matches** with 6,000 events and confirm the list and dashboard each appear in under 300 ms.
 - [ ] **Step 4: Run all tests, clippy and the build; commit.**
-- [ ] **Step 5: Owner's check, on the Mac.** Log one real match from last season start to finish, print its report to PDF, and compare it with what the league asks for.
+- [ ] **Step 5: Owner's check, on the Mac.** Log one real match from last season start to finish, compare its PDF with what the league asks for, and open an email draft addressed to yourself. Email drafts can only be tested there.

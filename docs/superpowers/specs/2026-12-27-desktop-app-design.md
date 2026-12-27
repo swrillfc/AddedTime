@@ -1,4 +1,4 @@
-# Added Time Desktop: Design v1.3 (approved; schema revised after the phase 1 review)
+# Added Time Desktop: Design v1.4 (approved; schema revised after the phase 1 review)
 
 Schema: [`2026-12-27-desktop-app-schema.sql`](2026-12-27-desktop-app-schema.sql)
 
@@ -7,7 +7,7 @@ Schema: [`2026-12-27-desktop-app-schema.sql`](2026-12-27-desktop-app-schema.sql)
 One private, local Mac app where a working referee records assignments, writes match reports, knows what is owed and what is deductible, and sees how they moved on the pitch.
 
 **Goals:** everything filters together; reports hold up later; tax totals trace back to a row; imports never freeze the window.
-**Non-goals:** multi-user, cloud sync, Windows or iOS builds, App Store distribution, filing taxes, submitting reports to leagues.
+**Non-goals:** multi-user, cloud sync, Windows or iOS builds, App Store distribution, filing taxes, sending email or submitting reports without the user (the app opens an email draft with the PDF attached; the user sends it).
 **It fails if:** match entry is slower than a spreadsheet, a total cannot be explained, or a heatmap looks precise when its calibration was a guess.
 
 ## Approaches
@@ -118,6 +118,7 @@ Files outside the app folder become readable only when picked in a dialog or dro
 - **Fees are separate rows from matches,** so travel pay and cancellation fees fit. One deposit covering several games shares a `payout_ref`.
 - **One drive can serve several matches,** so a tournament day is not counted three times.
 - **Misconduct codes are editable data.** The seeds follow your list, but published US Soccer sheets differ (`DR` for delay, and newer ones use `PO` instead of `PI`). A code cannot be saved against the wrong card color.
+- **Final reports are versioned** (1.0, 1.1 and so on). Each version is stored whole and never changed; the changelog is worked out from them. Sample: `sample-report/`.
 - **Reports keep a copy of their template,** so editing a template never changes a filed report.
 - **A fee can be partly paid** while pending or disputed. What was received counts as income.
 - **Lists that may grow are checked by the app, not the schema,** because changing a schema rule later means rebuilding the table, which would delete linked records.

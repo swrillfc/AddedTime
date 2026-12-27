@@ -26,7 +26,42 @@ It is signed for local use only, not with an Apple developer certificate. It ope
 
 `~/Library/Application Support/com.addedtimewatchworks.desktop/addedtime.db`
 
-Built-in backup arrives in phase 2. Until then, quit the app and copy that whole folder.
+Everything the app knows is in that folder. Do not put the folder itself in iCloud Drive or Google Drive: syncing a database while it is open can damage it. Use backups instead.
+
+## Backups
+
+Settings, Backup & Import. Choose one or more places:
+
+| Place | Folder |
+|---|---|
+| This Mac | `Documents/Added Time Backups` |
+| iCloud Drive | `Added Time Backups` in iCloud Drive |
+| Google Drive | `Added Time Backups` in My Drive (needs Google Drive for desktop) |
+| Another folder | `Added Time Backups` in the folder you choose, such as a USB drive |
+
+The app backs up at the first open of each day and soon after changes. It keeps the newest 30 automatic files in each place, and never deletes the ones you make with Back up now.
+
+A password is optional. A forgotten one cannot be recovered.
+
+### Move to a new Mac
+
+1. On the old Mac, choose Back up now.
+2. On the new Mac, install the app and open it.
+3. Settings, Backup & Import, Import a backup, and pick the newest file.
+4. Turn on the backup places and set the password again. Those settings belong to each Mac.
+
+If the database will not open, the error screen offers the same import.
+
+### Open a backup without the app
+
+A backup is an ordinary zip file with the database and one CSV per table:
+
+    unzip "Added Time 2026-12-27 auto.atbackup" -d backup
+
+With a password, decrypt it first with [age](https://age-encryption.org):
+
+    age --decrypt -o backup.zip "Added Time 2026-12-27 auto.atbackup"
+    unzip backup.zip -d backup
 
 ## For developers
 

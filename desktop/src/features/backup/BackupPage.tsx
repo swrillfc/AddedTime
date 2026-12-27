@@ -13,6 +13,7 @@ const NAMES: Record<Exclude<PlaceKind, 'folder'>, string> = {
   icloud: 'iCloud Drive',
   google: 'Google Drive',
 }
+const FOLDER = 'Added Time Backups'
 
 export function BackupPage() {
   const { status, run, savePlaces, savePassword } = useBackup()
@@ -72,7 +73,15 @@ export function BackupPage() {
               <PlaceRow
                 key={kind}
                 name={NAMES[kind]}
-                detail={target ?? 'Not found on this Mac'}
+                detail={
+                  !target
+                    ? 'Not found on this Mac'
+                    : target !== path
+                      ? target // chosen by hand
+                      : kind === 'mac'
+                        ? `${FOLDER}, in Documents`
+                        : FOLDER
+                }
                 last={place && last[kind]}
                 on={!!place}
                 disabled={busy || !target}

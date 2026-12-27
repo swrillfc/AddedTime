@@ -100,7 +100,7 @@ function ImportDialog({ path, onClose }: { path: string; onClose: () => void }) 
     <Dialog title="Replace your data with this backup?" onClose={busy ? () => {} : onClose}>
       <dl className="mb-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5">
         <dt className="text-muted-foreground">Made</dt>
-        <dd>{formatMoment(found.createdAt)}</dd>
+        <dd className="first-letter:uppercase">{formatMoment(found.createdAt)}</dd>
         <dt className="text-muted-foreground">Matches</dt>
         <dd>{count(found.matches, 'match', 'matches')}</dd>
         <dt className="text-muted-foreground">Fees</dt>
@@ -136,7 +136,7 @@ function UndoDialog({ undo, onClose }: { undo: Undo; onClose: () => void }) {
     <Dialog title="Undo the last import?" onClose={busy ? () => {} : onClose}>
       <p className="text-muted-foreground">
         Brings back the {undo.matches === null ? 'data' : count(undo.matches, 'match', 'matches')} from before the import
-        on {formatMoment(undo.replacedAt)}. Anything you entered since then is set aside. {RESTARTING}
+        ({formatMoment(undo.replacedAt)}). Anything you entered since then is set aside. {RESTARTING}
       </p>
       {bringBack.error && (
         <div className="mt-4">

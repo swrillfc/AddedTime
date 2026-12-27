@@ -19,6 +19,9 @@ test('shows each place with its last result, and a failure in words', async () =
   expect(await row('This Mac')).toHaveTextContent('Saved September 12, 2026 at 2:30 PM')
   expect(await row('/Volumes/USB')).toHaveTextContent('/Volumes/USB is not available.')
   expect(await row('iCloud Drive')).toHaveTextContent('Off')
+  // Its real path means nothing to anyone.
+  expect(await row('iCloud Drive')).toHaveTextContent('Added Time Backups')
+  expect(await row('iCloud Drive')).not.toHaveTextContent('CloudDocs')
   expect(await row('Google Drive')).toHaveTextContent('Not found on this Mac')
   expect(screen.getByRole('switch', { name: 'Google Drive' })).toBeDisabled()
   // A failure is also mentioned outside this page.

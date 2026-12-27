@@ -37,8 +37,10 @@ pub async fn run_batch(pool: &SqlitePool, statements: Vec<Statement>) -> Result<
     // instead of failing part way. Dropping `tx` on any error rolls back.
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(|e| e.to_string())?;
     let mut results: Vec<BatchResult> = Vec::with_capacity(statements.len());
+    let mut added_row: Vec<bool> = Vec::with_capacity(statements.len());
 
     for (i, Statement { sql, params }) in statements.into_iter().enumerate() {
+        let is_insert = sql.trim_start().get(..6).is_some_and(|word| word.eq_ignore_ascii_case("insert"));
         let mut query = sqlx::query(AssertSqlSafe(sql));
         for (j, param) in params.into_iter().enumerate() {
             let fail = |why: &str| format!("statement {i}, param {j}: {why}");
@@ -55,12 +57,17 @@ pub async fn run_batch(pool: &SqlitePool, statements: Vec<Statement>) -> Result<
                     let target = o.get("$ref").and_then(Value::as_u64).ok_or_else(|| fail("unsupported object"))?;
                     let parent =
                         results.get(target as usize).ok_or_else(|| fail("$ref must name an earlier statement"))?;
+                    if !added_row[target as usize] {
+                        return Err(fail("$ref names a statement that added no row"));
+                    }
                     query.bind(parent.last_insert_id)
                 }
                 Value::Array(_) => return Err(fail("arrays are not supported")),
             };
         }
         let done = query.execute(&mut *tx).await.map_err(|e| format!("statement {i}: {e}"))?;
+        // Otherwise the row id is left over from an earlier insert.
+        added_row.push(is_insert && done.rows_affected() > 0);
         results.push(BatchResult { rows_affected: done.rows_affected(), last_insert_id: done.last_insert_rowid() });
     }
 
@@ -210,5 +217,15 @@ mod tests {
         let n: i64 =
             sqlx::query_scalar("SELECT count(*) FROM tags WHERE name = 'Temp'").fetch_one(&pool).await.unwrap();
         assert_eq!(n, 0);
+    }
+
+    #[tokio::test]
+    async fn ref_to_a_statement_that_changed_nothing_is_refused() {
+        let pool = test_pool().await;
+        for first in ["UPDATE tags SET color = NULL WHERE id = 999", "UPDATE tags SET color = NULL"] {
+            let child = st("INSERT INTO fields (venue_id, name) VALUES (?, ?)", json!([{"$ref": 0}, "A"]));
+            let err = run_batch(&pool, vec![st(first, json!([])), child]).await.unwrap_err();
+            assert_eq!(err, "statement 1, param 0: $ref names a statement that added no row");
+        }
     }
 }

@@ -15,8 +15,10 @@ export function createTestDb(): Db {
 
   // The plugin's select binds every number as a float; run_batch keeps integers.
   const read = (params: Param[]) => params.map((p) => (typeof p === 'boolean' ? Number(p) : p) as SQLInputValue)
-  const write = (params: Param[], results: BatchResult[]): SQLInputValue[] =>
-    params.map((p) => {
+  const write = (params: Param[], results: BatchResult[], added: boolean[]): SQLInputValue[] =>
+    params.map((p, j) => {
+      if (p !== null && typeof p === 'object' && !added[p.$ref])
+        throw new Error(`param ${j}: $ref names a statement that added no row`)
       const value = p !== null && typeof p === 'object' ? results[p.$ref].lastInsertId : p
       return typeof value === 'boolean' || Number.isInteger(value) ? BigInt(value as number) : (value as SQLInputValue)
     })
@@ -27,14 +29,17 @@ export function createTestDb(): Db {
     },
     async batch(statements) {
       const results: BatchResult[] = []
+      const added: boolean[] = []
       sqlite.exec('BEGIN IMMEDIATE')
       try {
         statements.forEach(({ sql, params }, i) => {
           try {
-            const { changes, lastInsertRowid } = sqlite.prepare(sql).run(...write(params, results))
+            const { changes, lastInsertRowid } = sqlite.prepare(sql).run(...write(params, results, added))
+            added.push(/^\s*insert/i.test(sql) && Number(changes) > 0)
             results.push({ rowsAffected: Number(changes), lastInsertId: Number(lastInsertRowid) })
           } catch (e) {
-            throw new Error(`statement ${i}: ${(e as Error).message}`)
+            const { message } = e as Error
+            throw new Error(`statement ${i}${message.startsWith('param ') ? ', ' : ': '}${message}`)
           }
         })
         sqlite.exec('COMMIT')

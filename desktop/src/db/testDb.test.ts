@@ -24,3 +24,12 @@ test('writes whole numbers as integers, as Rust does', async () => {
   await db.batch([{ sql: 'INSERT INTO tags (name, color) VALUES (?, ? / 2)', params: [45, 5] }])
   expect(await db.select("SELECT name, color FROM tags WHERE name = '45'")).toEqual([{ name: '45', color: '2' }])
 })
+
+test('$ref to a statement that added no row is refused', async () => {
+  const db = createTestDb()
+  const child = { sql: 'INSERT INTO fields (venue_id, name) VALUES (?, ?)', params: [{ $ref: 0 }, 'A'] }
+  const none = { sql: 'UPDATE tags SET color = NULL WHERE id = 999', params: [] }
+  await expect(db.batch([none, child])).rejects.toThrow('statement 1, param 0: $ref names a statement that added no row')
+  const some = { sql: 'UPDATE tags SET color = NULL', params: [] }
+  await expect(db.batch([some, child])).rejects.toThrow('added no row')
+})

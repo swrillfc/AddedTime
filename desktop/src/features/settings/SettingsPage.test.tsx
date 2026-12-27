@@ -114,3 +114,11 @@ test.each(['/settings', '/settings/nonsense'])('%s opens the first list', async 
   open(path)
   expect(await screen.findByRole('heading', { level: 2, name: 'Leagues' })).toBeInTheDocument()
 })
+
+test('after a failed save, the first field to fix has the focus', async () => {
+  open('/settings/leagues')
+  await user.click(await screen.findByRole('button', { name: 'Add league' }))
+  await user.type(screen.getByLabelText('Days until paid'), 'x')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(screen.getByLabelText('Name')).toHaveFocus())
+})

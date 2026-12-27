@@ -1,4 +1,5 @@
-import { type SubmitEvent, useId, useState } from 'react'
+import { type SubmitEvent, useState } from 'react'
+import { Field as FormField, useFocusOnError } from '@/components/form/Field'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { ErrorNote } from '@/components/ui/error-note'
@@ -24,6 +25,7 @@ export function TaxonomyDialog({ def, row, onClose }: { def: TaxonomyDef; row?: 
   const { save } = useTaxonomy(def.key)
   const [draft, setDraft] = useState(() => startingDraft(def, row))
   const [dirty, setDirty] = useState(false)
+  const form = useFocusOnError(save.data)
   const errors = save.data && !save.data.ok ? save.data.errors : {}
 
   const submit = async (e: SubmitEvent) => {
@@ -35,7 +37,7 @@ export function TaxonomyDialog({ def, row, onClose }: { def: TaxonomyDef; row?: 
 
   return (
     <Dialog title={`${row ? 'Edit' : 'Add'} ${def.singular}`} onClose={onClose} dirty={dirty}>
-      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <form ref={form} onSubmit={submit} noValidate className="flex flex-col gap-4">
         {def.fields.map((field) => (
           <FieldInput
             key={field.name}
@@ -73,53 +75,42 @@ function FieldInput({
   error?: string
   onChange: (value: string | boolean) => void
 }) {
-  const id = useId()
-  const shared = {
-    id,
-    'aria-invalid': error ? true : undefined,
-    'aria-describedby': error ? `${id}-error` : undefined,
-  }
-
   if (field.type === 'flag')
     return (
-      <div className="flex items-center justify-between">
-        <label htmlFor={id}>{field.label}</label>
-        <Switch {...shared} checked={value === true} onCheckedChange={onChange} />
-      </div>
+      <FormField label={field.label} inline>
+        {(a11y) => <Switch {...a11y} checked={value === true} onCheckedChange={onChange} />}
+      </FormField>
     )
 
-  const text = { ...shared, value: String(value), onChange: (e: { target: { value: string } }) => onChange(e.target.value) }
+  const text = { value: String(value), onChange: (e: { target: { value: string } }) => onChange(e.target.value) }
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id}>{field.label}</label>
-      {field.type === 'choice' ? (
-        <Select {...text}>
-          {!field.required && <option value="">None</option>}
-          {field.options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </Select>
-      ) : field.type === 'ref' ? (
-        <Select {...text}>
-          <option value="">None</option>
-          <RefOptions to={field.to} current={String(value)} />
-        </Select>
-      ) : (
-        <Input
-          {...text}
-          type={field.type === 'date' ? 'date' : 'text'}
-          inputMode={field.type === 'integer' ? 'numeric' : undefined}
-          autoComplete="off"
-        />
-      )}
-      {error && (
-        <p id={`${id}-error`} className="text-sm text-caution">
-          {error}
-        </p>
-      )}
-    </div>
+    <FormField label={field.label} error={error} required={field.required}>
+      {(a11y) =>
+        field.type === 'choice' ? (
+          <Select {...a11y} {...text}>
+            {!field.required && <option value="">None</option>}
+            {field.options.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        ) : field.type === 'ref' ? (
+          <Select {...a11y} {...text}>
+            <option value="">None</option>
+            <RefOptions to={field.to} current={String(value)} />
+          </Select>
+        ) : (
+          <Input
+            {...a11y}
+            {...text}
+            type={field.type === 'date' ? 'date' : 'text'}
+            inputMode={field.type === 'integer' ? 'numeric' : undefined}
+            autoComplete="off"
+          />
+        )
+      }
+    </FormField>
   )
 }
 

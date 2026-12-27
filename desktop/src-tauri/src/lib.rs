@@ -1,3 +1,4 @@
+mod backup;
 mod db;
 
 pub fn run() {

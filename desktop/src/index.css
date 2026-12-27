@@ -1,5 +1,5 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/archivo';
+@import '@fontsource-variable/archivo/wdth.css';
 
 @custom-variant dark (&:is(.dark *));
 

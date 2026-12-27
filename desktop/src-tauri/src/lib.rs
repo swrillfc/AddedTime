@@ -1,5 +1,6 @@
 mod backup;
 mod db;
+mod report_output;
 
 use tauri::Manager;
 
@@ -12,6 +13,7 @@ pub fn run() {
             // The folder the SQL plugin keeps the database in.
             let data_dir = app.path().app_config_dir()?;
             app.manage(backup::start(&data_dir));
+            report_output::clean_outbox(&data_dir, std::time::SystemTime::now());
             app.manage(backup::Backups::new(data_dir, app.path().home_dir()?, Box::new(backup::Keychain)));
             Ok(())
         })
@@ -25,6 +27,9 @@ pub fn run() {
             backup::inspect_backup,
             backup::import_backup,
             backup::undo_import,
+            report_output::open_report_pdf,
+            report_output::save_report_pdf,
+            report_output::draft_report_email,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Added Time Desktop")

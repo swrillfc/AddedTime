@@ -140,3 +140,13 @@ export async function saveReport(db: Db, reportId: number, values: Record<string
     },
   ])
 }
+
+/** Where the match's report usually goes, as typed: the league's addresses, else the assigner's. */
+export async function recipientsFor(db: Db, matchId: number): Promise<string> {
+  const [row] = await db.select<{ to: string | null }>(
+    `SELECT coalesce(nullif(l.report_email, ''), nullif(a.email, '')) AS "to" FROM matches m
+     LEFT JOIN leagues l ON l.id = m.league_id LEFT JOIN assigners a ON a.id = m.assigner_id WHERE m.id = ?`,
+    [matchId],
+  )
+  return row?.to ?? ''
+}

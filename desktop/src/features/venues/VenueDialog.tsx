@@ -1,0 +1,125 @@
+import { type SubmitEvent, useState } from 'react'
+import { useDb } from '@/app/DbGate'
+import { useWrite } from '@/app/useWrite'
+import { Field, useFocusOnError } from '@/components/form/Field'
+import { Button } from '@/components/ui/button'
+import { Dialog } from '@/components/ui/dialog'
+import { ErrorNote } from '@/components/ui/error-note'
+import { Input, Select } from '@/components/ui/input'
+import { saveVenue } from '@/db/venues'
+import { SURFACES, type Surface } from '@/domain/matches/values'
+import type { FieldRow, Venue, VenueDraft } from '@/domain/venues'
+
+const startingDraft = (venue?: Venue): VenueDraft => ({
+  name: venue?.name ?? '',
+  address: venue?.address ?? '',
+  roundTripMiles: String(venue?.round_trip_miles ?? ''),
+  notes: venue?.notes ?? '',
+  fields: venue?.fields ?? [{ name: 'Main', surface: 'grass' }],
+})
+
+export function VenueDialog({ venue, onClose }: { venue?: Venue; onClose: () => void }) {
+  const db = useDb()
+  const save = useWrite((draft: VenueDraft) => saveVenue(db, draft, venue?.id))
+  const [draft, setDraft] = useState(() => startingDraft(venue))
+  const [dirty, setDirty] = useState(false)
+  const form = useFocusOnError(save.data)
+  const errors = save.data && !save.data.ok ? save.data.errors : {}
+
+  const change = (part: Partial<VenueDraft>) => {
+    setDirty(true)
+    setDraft((d) => ({ ...d, ...part }))
+  }
+  const changeField = (i: number, part: Partial<FieldRow>) =>
+    change({ fields: draft.fields.map((f, j) => (j === i ? { ...f, ...part } : f)) })
+
+  const submit = async (e: SubmitEvent) => {
+    e.preventDefault()
+    if (save.isPending) return
+    const result = await save.mutateAsync(draft).catch(() => null) // shown below
+    if (result?.ok) onClose()
+  }
+
+  const text = (label: string, key: 'name' | 'address' | 'roundTripMiles' | 'notes') => (
+    <Field label={label} error={errors[key]} required={key === 'name'}>
+      {(a11y) => (
+        <Input
+          {...a11y}
+          value={draft[key]}
+          onChange={(e) => change({ [key]: e.target.value })}
+          autoComplete="off"
+          inputMode={key === 'roundTripMiles' ? 'decimal' : undefined}
+        />
+      )}
+    </Field>
+  )
+
+  return (
+    <Dialog title={venue ? 'Edit venue' : 'Add venue'} onClose={onClose} dirty={dirty}>
+      <form ref={form} onSubmit={submit} noValidate className="flex flex-col gap-4">
+        {text('Name', 'name')}
+        {text('Address', 'address')}
+        {text('Round trip from home (miles)', 'roundTripMiles')}
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1.5">Fields</legend>
+          {draft.fields.map((field, i) => (
+            <div key={i}>
+              <div className="flex gap-2">
+                <Input
+                  aria-label={`Field ${i + 1} name`}
+                  aria-invalid={errors[`fields.${i}`] ? true : undefined}
+                  value={field.name}
+                  onChange={(e) => changeField(i, { name: e.target.value })}
+                  autoComplete="off"
+                />
+                <Select
+                  aria-label={`Field ${i + 1} surface`}
+                  className="w-28"
+                  value={field.surface}
+                  onChange={(e) => changeField(i, { surface: e.target.value as Surface })}
+                >
+                  {Object.entries(SURFACES).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+                <Button
+                  variant="ghost"
+                  aria-label={`Remove field ${i + 1}`}
+                  disabled={draft.fields.length === 1}
+                  onClick={() => change({ fields: draft.fields.filter((_, j) => j !== i) })}
+                >
+                  Remove
+                </Button>
+              </div>
+              {errors[`fields.${i}`] && <p className="mt-1 text-sm text-caution">{errors[`fields.${i}`]}</p>}
+            </div>
+          ))}
+          {errors.fields && (
+            <p role="alert" className="text-sm text-caution">
+              {errors.fields}
+            </p>
+          )}
+          <Button
+            variant="outline"
+            className="self-start"
+            onClick={() => change({ fields: [...draft.fields, { name: '', surface: 'grass' }] })}
+          >
+            Add field
+          </Button>
+        </fieldset>
+        {text('Notes', 'notes')}
+        {save.error && <ErrorNote what="This could not be saved." error={save.error} />}
+        <div className="mt-2 flex justify-end gap-2">
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={save.isPending}>
+            Save
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}

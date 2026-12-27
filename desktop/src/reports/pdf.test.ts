@@ -56,6 +56,8 @@ test('a corrected version says what it replaces and what changed', async () => {
   const page = (await pages(corrected())).join(' ')
   for (const text of ['Final, version 1.1', 'Replaces version 1.0', 'Changes in version 1.1', 'FRD: Distance', 'Reason: I recorded the wrong code'])
     expect(page).toContain(text)
+  // Above its table, so it never ends up alone on a page.
+  expect(page.indexOf('Reason: I recorded')).toBeLessThan(page.lastIndexOf('FRD: Distance'))
   const quiet = (await pages(corrected({ showChanges: false }))).join(' ')
   expect(quiet).toContain('Replaces version 1.0')
   expect(quiet).not.toContain('Changes in version')

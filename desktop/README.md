@@ -28,6 +28,17 @@ It is signed for local use only, not with an Apple developer certificate. It ope
 
 Everything the app knows is in that folder. Do not put the folder itself in iCloud Drive or Google Drive: syncing a database while it is open can damage it. Use backups instead.
 
+## Match reports
+
+1. Enter your name in Settings, Your Details. Give each league its "Send reports to" address in Settings, Leagues.
+2. Log the match, then its cards and goals under Events.
+3. Under Report, add comments and fix anything listed as missing. Mark final makes version 1.0.
+4. Email report opens a draft in your mail app with the PDF attached. You check it and send it.
+
+Change something afterwards and the report shows what is different. Issue corrected version makes 1.1, asks for a reason, and can print the changes in the PDF. Every version stays in the changelog.
+
+A league with its own questions gets a template in Settings, Report Templates.
+
 ## Backups
 
 Settings, Backup & Import. Choose one or more places:

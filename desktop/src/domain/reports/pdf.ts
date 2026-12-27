@@ -145,12 +145,12 @@ export function reportPdf(version: Version): TDocumentDefinitions {
       ...(showChanges && changes.length
         ? [
             heading(`Changes in version ${label}`),
+            { text: `Reason: ${reason}`, margin: [0, 0, 0, 6] } satisfies Content,
             table(
               [120, '*', '*'],
               ['Item', `Version ${replaces}`, `Version ${label}`],
               changes.map((c) => [c.item, c.before ?? 'None', c.after ?? 'None']),
             ),
-            { text: `Reason: ${reason}`, margin: [0, 6, 0, 0] } satisfies Content,
           ]
         : []),
     ],

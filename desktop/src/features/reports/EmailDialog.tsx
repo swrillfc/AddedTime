@@ -46,7 +46,6 @@ export function EmailDialog({
     value: draft[key],
     onChange: (e: { target: { value: string } }) => setDraft({ ...draft, [key]: e.target.value }),
   })
-  const error = open.error ?? save.error ?? copy.error
 
   return (
     <Dialog title="Email report" onClose={onClose} dirty>
@@ -83,7 +82,9 @@ export function EmailDialog({
             </div>
           </div>
         )}
-        {error && <ErrorNote what="That did not work." error={error} />}
+        {open.error && <ErrorNote what="The draft could not be opened." error={open.error} />}
+        {save.error && <ErrorNote what="The PDF could not be saved." error={save.error} />}
+        {copy.error && <ErrorNote what="The text could not be copied." error={copy.error} />}
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>
             Cancel

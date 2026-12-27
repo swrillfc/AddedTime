@@ -203,3 +203,14 @@ test('your details can be changed in Settings', async () => {
   await click('Save')
   expect(await screen.findByText('Saved.')).toBeInTheDocument()
 })
+
+test('when the PDF cannot be opened, it says so and why', async () => {
+  mockBackend(status(), {
+    open_report_pdf: () => {
+      throw 'No app can open it.' // Rust errors arrive as plain text
+    },
+  })
+  renderApp('/matches/1/report', await issued())
+  await user.click((await screen.findAllByRole('button', { name: 'Open PDF' }))[0])
+  expect(await screen.findByRole('alert')).toHaveTextContent('The PDF could not be opened. No app can open it.')
+})

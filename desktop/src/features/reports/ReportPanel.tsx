@@ -26,6 +26,7 @@ import { EmailDialog } from './EmailDialog'
 import { type ReportData, reportKey, useReport } from './useReport'
 
 const SAVE_AFTER = 500
+const OPENING = { done: '', failed: 'The PDF could not be opened.' }
 
 export function ReportPanel({ matchId }: { matchId: number }) {
   const db = useDb()
@@ -100,7 +101,7 @@ function ReportEditor({ report }: { report: ReportData }) {
     await saveReport(db, report.id, values)
     return finalise(db, report.id, opts)
   })
-  const act = useWrite(async ({ run, done }: { run: () => Promise<unknown>; done: string }) => {
+  const act = useWrite(async ({ run, done }: { run: () => Promise<unknown>; done: string; failed: string }) => {
     setNotice('')
     if ((await run()) !== false) setNotice(done)
   })
@@ -110,9 +111,14 @@ function ReportEditor({ report }: { report: ReportData }) {
   })
   const copy = () => {
     const text = renderText(newest?.content ?? content)
-    act.mutate({ run: () => navigator.clipboard.writeText(text), done: 'Copied.' })
+    act.mutate({ run: () => navigator.clipboard.writeText(text), done: 'Copied.', failed: 'The text could not be copied.' })
   }
-  const error = saveError ?? act.error ?? template.error ?? (open === 'correct' ? null : issue.error)
+  const problems: [string, Error | null][] = [
+    ['Your answers could not be saved.', saveError],
+    [act.variables?.failed ?? '', act.error],
+    ['The template could not be changed.', template.error],
+    ['The report could not be made final.', open === 'correct' ? null : issue.error],
+  ]
 
   return (
     <section>
@@ -126,13 +132,13 @@ function ReportEditor({ report }: { report: ReportData }) {
             <Button onClick={() => setOpen('email')} disabled={recipients.data === undefined}>
               Email report
             </Button>
-            <Button variant="outline" disabled={act.isPending} onClick={() => act.mutate({ run: () => openPdf(newest), done: '' })}>
+            <Button variant="outline" disabled={act.isPending} onClick={() => act.mutate({ run: () => openPdf(newest), ...OPENING })}>
               Open PDF
             </Button>
             <Button
               variant="outline"
               disabled={act.isPending}
-              onClick={() => act.mutate({ run: () => savePdf(db, newest), done: 'PDF saved.' })}
+              onClick={() => act.mutate({ run: () => savePdf(db, newest), done: 'PDF saved.', failed: 'The PDF could not be saved.' })}
             >
               Save PDF
             </Button>
@@ -145,7 +151,7 @@ function ReportEditor({ report }: { report: ReportData }) {
           <Button
             variant="outline"
             disabled={act.isPending}
-            onClick={() => act.mutate({ run: () => logActivity(db, newest.id, 'submitted'), done: '' })}
+            onClick={() => act.mutate({ run: () => logActivity(db, newest.id, 'submitted'), done: '', failed: 'This could not be saved.' })}
           >
             Mark as submitted
           </Button>
@@ -162,7 +168,7 @@ function ReportEditor({ report }: { report: ReportData }) {
           </Button>
         )}
       </header>
-      {error && <ErrorNote what="That did not work." error={error} />}
+      {problems.map(([what, error]) => error && <ErrorNote key={what} what={what} error={error} />)}
 
       {pending.length > 0 && (
         <div className="mb-6 rounded-md border border-caution p-4">
@@ -203,7 +209,7 @@ function ReportEditor({ report }: { report: ReportData }) {
       </div>
 
       {versions.length > 0 && (
-        <Changelog versions={versions} onOpen={(v) => act.mutate({ run: () => openPdf(v), done: '' })} />
+        <Changelog versions={versions} onOpen={(v) => act.mutate({ run: () => openPdf(v), ...OPENING })} />
       )}
       {open === 'you' && <RefereeDialog onClose={() => setOpen(null)} />}
       {open === 'email' && newest && (

@@ -2,10 +2,17 @@ import { useQuery } from '@tanstack/react-query'
 import { useDb } from '@/app/DbGate'
 import { getMatch, listMatches, matchContents, matchContext } from '@/db/matches'
 import { listOfficials } from '@/db/officials'
+import { withCorrections } from '@/db/reportVersions'
 
 export function useMatches() {
   const db = useDb()
   return useQuery({ queryKey: ['matches'], queryFn: () => listMatches(db) })
+}
+
+/** Matches changed since their report was last issued. */
+export function useWithCorrections() {
+  const db = useDb()
+  return useQuery({ queryKey: ['matches', 'corrections'], queryFn: () => withCorrections(db) })
 }
 
 export function useMatch(id: number) {

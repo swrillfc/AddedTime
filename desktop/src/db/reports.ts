@@ -77,32 +77,49 @@ export async function getMatchFacts(db: Db, matchId: number): Promise<MatchFacts
   }
 }
 
-/** Creates the match's report from the best template, unless it has one. */
-export async function startReport(db: Db, matchId: number): Promise<number> {
-  const existing = async () =>
-    (await db.select<{ id: number }>('SELECT id FROM match_reports WHERE match_id = ?', [matchId]))[0]?.id
-  const id = await existing()
-  if (id !== undefined) return id
+type Best = { id: number | null; name: string; definition: string }
 
+async function bestTemplate(db: Db, matchId: number): Promise<Best> {
   const [match] = await db.select<{ leagueId: number | null; ageGroupId: number | null }>(
     'SELECT league_id AS leagueId, age_group_id AS ageGroupId FROM matches WHERE id = ?',
     [matchId],
   )
-  const templates = await db.select<{
-    id: number
-    league_id: number | null
-    age_group_id: number | null
-    definition: string
-  }>('SELECT id, league_id, age_group_id, definition FROM report_templates WHERE archived = 0 ORDER BY id')
-  const template = pickTemplate(templates, match)
+  const templates = await db.select<Best & { league_id: number | null; age_group_id: number | null }>(
+    'SELECT id, name, league_id, age_group_id, definition FROM report_templates WHERE archived = 0 ORDER BY id',
+  )
+  return pickTemplate(templates, match) ?? { id: null, name: 'Standard', definition: JSON.stringify(STANDARD) }
+}
+
+/** Creates the match's report from the best template, unless it has one. */
+export async function startReport(db: Db, matchId: number): Promise<number> {
+  const template = await bestTemplate(db, matchId)
   await db.batch([
     {
       sql: `INSERT INTO match_reports (match_id, template_id, definition_snapshot, updated_at) VALUES (?, ?, ?, ?)
             ON CONFLICT (match_id) DO NOTHING`,
-      params: [matchId, template?.id ?? null, template?.definition ?? JSON.stringify(STANDARD), Date.now()],
+      params: [matchId, template.id, template.definition, Date.now()],
     },
   ])
-  return (await existing())!
+  const [report] = await db.select<{ id: number }>('SELECT id FROM match_reports WHERE match_id = ?', [matchId])
+  return report.id
+}
+
+/** The template a new report would get, if this one was started from something else. */
+export async function betterTemplate(db: Db, { matchId, content }: Report): Promise<string | null> {
+  const best = await bestTemplate(db, matchId)
+  const same = JSON.stringify(readDefinition(best.definition)) === JSON.stringify(content.definition)
+  return same ? null : best.name
+}
+
+/** Starts the report over from the best template. Answers to questions they share are kept. */
+export async function applyBestTemplate(db: Db, { id, matchId }: Report): Promise<void> {
+  const best = await bestTemplate(db, matchId)
+  await db.batch([
+    {
+      sql: 'UPDATE match_reports SET template_id = ?, definition_snapshot = ?, updated_at = ? WHERE id = ?',
+      params: [best.id, best.definition, Date.now(), id],
+    },
+  ])
 }
 
 export type Report = { id: number; matchId: number; status: ReportStatus; content: ReportContent }

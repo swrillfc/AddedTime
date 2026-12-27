@@ -2,14 +2,18 @@ import { NavLink, Navigate, useParams } from 'react-router'
 import { Page } from '@/app/Shell'
 import { TAXONOMIES, type TaxonomyKey } from '@/domain/taxonomies/definitions'
 import { BackupPage } from '@/features/backup/BackupPage'
+import { TemplatesPage } from '@/features/reports/TemplatesPage'
 import { VenuesPage } from '@/features/venues/VenuesPage'
 import { cn } from '@/lib/utils'
+import { RefereePage } from './Referee'
 import { TaxonomyTable } from './TaxonomyTable'
 
 /** The entries that are not simple lists. */
 const PAGES = [
   { key: 'backup', label: 'Backup & Import', page: BackupPage },
+  { key: 'you', label: 'Your Details', page: RefereePage },
   { key: 'venues', label: 'Venues', page: VenuesPage },
+  { key: 'templates', label: 'Report Templates', page: TemplatesPage },
 ]
 
 export function SettingsPage() {

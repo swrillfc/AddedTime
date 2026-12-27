@@ -154,13 +154,15 @@ export async function matchContext(db: Db, id: number): Promise<MatchContext> {
   return context
 }
 
-export type MatchContents = { events: number; reports: number; fees: number }
+export type MatchContents = { events: number; reports: number; versions: number; fees: number }
 
 /** What would go with the match, and the fees that prevent it. */
 export async function matchContents(db: Db, id: number): Promise<MatchContents> {
   const [contents] = await db.select<MatchContents>(
     `SELECT (SELECT count(*) FROM match_events WHERE match_id = m.id) AS events,
             (SELECT count(*) FROM match_reports WHERE match_id = m.id) AS reports,
+            (SELECT count(*) FROM report_versions v JOIN match_reports p ON p.id = v.report_id WHERE p.match_id = m.id)
+              AS versions,
             (SELECT count(*) FROM fees WHERE match_id = m.id) AS fees
      FROM matches m WHERE m.id = ?`,
     [id],

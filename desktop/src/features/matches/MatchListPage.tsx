@@ -7,7 +7,7 @@ import type { MatchListItem, ReportStatus } from '@/db/matches'
 import type { Card } from '@/domain/matches/events'
 import { STATUSES } from '@/domain/matches/values'
 import { formatDate, formatTime } from '@/domain/time'
-import { useMatches } from './useMatches'
+import { useMatches, useWithCorrections } from './useMatches'
 
 const REPORT: Record<ReportStatus, string> = { draft: 'Draft', final: 'Final', submitted: 'Submitted' }
 
@@ -37,7 +37,7 @@ export function AddMatch() {
   )
 }
 
-const COLUMNS: [string, (m: MatchListItem) => ReactNode][] = [
+const COLUMNS: [string, (m: MatchListItem, changed: boolean) => ReactNode][] = [
   ['Date', (m) => formatDate(m.date)],
   ['Kickoff', (m) => m.kickoffAt !== null && formatTime(m.kickoffAt, m.timeZone)],
   [
@@ -54,10 +54,19 @@ const COLUMNS: [string, (m: MatchListItem) => ReactNode][] = [
   ['Field', (m) => [m.venue, m.field].filter(Boolean).join(', ')],
   ['Cards', (m) => <Cards yellows={m.yellows} reds={m.reds} />],
   ['Status', (m) => STATUSES[m.status]],
-  ['Report', (m) => m.reportStatus && REPORT[m.reportStatus]],
+  [
+    'Report',
+    (m, changed) =>
+      changed ? (
+        <span className="text-caution">Corrections not issued</span>
+      ) : (
+        m.reportStatus && REPORT[m.reportStatus]
+      ),
+  ],
 ]
 
 function MatchTable({ matches }: { matches: MatchListItem[] }) {
+  const { data: corrections } = useWithCorrections()
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left">
@@ -82,7 +91,7 @@ function MatchTable({ matches }: { matches: MatchListItem[] }) {
                       : 'py-2 pr-5 whitespace-nowrap tabular-nums'
                   }
                 >
-                  {cell(m)}
+                  {cell(m, !!corrections?.has(m.id))}
                 </td>
               ))}
             </tr>

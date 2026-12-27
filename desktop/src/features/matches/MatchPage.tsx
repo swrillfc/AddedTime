@@ -10,6 +10,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { ErrorNote } from '@/components/ui/error-note'
 import { deleteMatch, saveMatch } from '@/db/matches'
 import { type MatchDraft, matchWarnings, validateMatch } from '@/domain/matches/match'
+import { ReportPanel } from '@/features/reports/ReportPanel'
 import { count } from '@/lib/format'
 import { EventsPanel } from './EventsPanel'
 import { MatchForm } from './MatchForm'
@@ -40,10 +41,12 @@ export function MatchPage() {
       <nav aria-label="Match" className="mb-6 flex gap-6 border-b">
         <Tab to={`/matches/${id}`}>Details</Tab>
         <Tab to={`/matches/${id}/events`}>Events</Tab>
+        <Tab to={`/matches/${id}/report`}>Report</Tab>
       </nav>
       <Routes>
         <Route index element={<Details key={id} id={id} saved={match.data} />} />
         <Route path="events" element={<EventsPanel key={id} id={id} match={match.data} />} />
+        <Route path="report" element={<ReportPanel key={id} matchId={id} />} />
       </Routes>
     </Page>
   )
@@ -121,7 +124,8 @@ function DeleteMatch({ id, name, onClose }: { id: number; name: string; onClose:
   const remove = useWrite(() => deleteMatch(db, id))
   const goes = [
     contents?.events && count(contents.events, 'event'),
-    contents?.reports && count(contents.reports, 'report'),
+    contents?.reports &&
+      `${count(contents.reports, 'report')}${contents.versions ? ` with ${count(contents.versions, 'final version')}` : ''}`,
   ].filter(Boolean)
   const problem = error ?? remove.error
 

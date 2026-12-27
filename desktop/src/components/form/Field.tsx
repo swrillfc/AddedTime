@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 
 export type A11y = { id: string; 'aria-invalid'?: true; 'aria-describedby'?: string; 'aria-required'?: true }
 
-/** A labeled control with room for the message that says what to fix. */
+/** A labelled control with room for the message that says what to fix. */
 export function Field({
   label,
   error,

@@ -8,7 +8,7 @@ import { makePdf } from './makePdf'
 const version = (facts: Partial<MatchFacts> = {}, over: Partial<Version> = {}): Version => ({
   id: 1,
   label: '1.0',
-  finalizedAt: Date.parse('2026-09-12T20:45:00Z'),
+  finalisedAt: Date.parse('2026-09-12T20:45:00Z'),
   reason: null,
   showChanges: true,
   content: sampleContent(facts),
@@ -44,10 +44,10 @@ test('an ordinary match fits on one page, with everything in it', async () => {
   for (const text of [
     'Match Report', 'Final, version 1.0', 'Piedmont Youth League, U16 Boys, game 20418',
     'Lakeside United', '2 : 1', 'Ridgeview FC', 'Half time 1 : 0', 'September 12, 2026', '2:30 PM',
-    'Alex Sample', 'Jordan Example', 'casey@example.com', '#14 Riley Madeup', '40+2', 'UB: Unsporting behavior',
+    'Alex Sample', 'Jordan Example', 'casey@example.com', '#14 Riley Madeup', '40+2', 'UB: Unsporting behaviour',
     '2CT: Second caution in the same match', 'Send-off report: Ridgeview FC #7 Morgan Pretend, minute 67',
     'The player threw the ball down and shouted.', 'None reported.', 'Both teams checked in on time.',
-    'Prepared by Alex Sample (Center Referee), September 12, 2026. Version 1.0', 'Page 1 of 1',
+    'Prepared by Alex Sample (Centre Referee), September 12, 2026. Version 1.0', 'Page 1 of 1',
   ]) expect(page).toContain(text)
   expect(page).not.toContain('Replaces')
 })

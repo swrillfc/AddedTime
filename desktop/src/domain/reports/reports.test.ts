@@ -119,7 +119,7 @@ Weather: Clear, 81°F
 Field: Good, slightly firm
 
 Officials
-Center Referee, Alex Sample, alex@example.com
+Centre Referee, Alex Sample, alex@example.com
 Assistant Referee 1, Jordan Example, jordan@example.com
 Assistant Referee 2, Casey Placeholder, casey@example.com
 
@@ -128,7 +128,7 @@ Goals
 74, Lakeside United, #14 Riley Madeup, Free kick
 
 Cautions and send-offs
-38, Ridgeview FC, #7 Morgan Pretend, Yellow, UB: Unsporting behavior
+38, Ridgeview FC, #7 Morgan Pretend, Yellow, UB: Unsporting behaviour
 40+2, Lakeside United, #4 Taylor Notreal, Yellow, D: Delaying the restart of play
 67, Ridgeview FC, #7 Morgan Pretend, Yellow, DT: Dissent by word or action
 67, Ridgeview FC, #7 Morgan Pretend, Red, 2CT: Second caution in the same match

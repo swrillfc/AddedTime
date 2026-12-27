@@ -46,7 +46,7 @@ export function Changelog({ versions, onOpen }: { versions: Version[]; onOpen: (
             <div className="min-w-0">
               <p>
                 {v.reason ?? 'First final report'}
-                <span className="ml-3 text-muted-foreground">{formatMoment(v.finalizedAt)}</span>
+                <span className="ml-3 text-muted-foreground">{formatMoment(v.finalisedAt)}</span>
               </p>
               {v.changes.length > 0 && (
                 <div className="mt-2">

@@ -404,7 +404,7 @@ CREATE TABLE match_metrics (                             -- cache for season cha
 
 ------------------------------------------------------------------ seed data (all editable in Settings)
 INSERT INTO roles (code,name,family,sort_order) VALUES
-  ('CR','Center Referee','center',1),('AR1','Assistant Referee 1','assistant',2),
+  ('CR','Centre Referee','center',1),('AR1','Assistant Referee 1','assistant',2),
   ('AR2','Assistant Referee 2','assistant',3),('4TH','4th Official','fourth',4);
 
 INSERT INTO age_groups (name,half_minutes,sort_order) VALUES      -- confirm half lengths per league
@@ -412,9 +412,9 @@ INSERT INTO age_groups (name,half_minutes,sort_order) VALUES      -- confirm hal
   ('U17',45,17),('U18',45,18),('U19',45,19),('Adult',45,30),('Semi-Pro',45,40);
 
 INSERT INTO misconduct_codes (code,card,label,is_second_caution) VALUES
-  ('UB','yellow','Unsporting behavior',0),
+  ('UB','yellow','Unsporting behaviour',0),
   ('DT','yellow','Dissent by word or action',0),
-  ('PI','yellow','Persistent infringement (newer sheets: PO, persistent offenses)',0),
+  ('PI','yellow','Persistent infringement (newer sheets: PO, persistent offences)',0),
   ('D','yellow','Delaying the restart of play (US Soccer sheets: DR)',0),
   ('FRD','yellow','Failure to respect the required distance',0),
   ('SFP','red','Serious foul play',0),

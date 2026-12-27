@@ -13,7 +13,7 @@ import {
 } from './events'
 
 const codes = [
-  { id: 1, card: 'yellow', code: 'UB', label: 'Unsporting behavior' },
+  { id: 1, card: 'yellow', code: 'UB', label: 'Unsporting behaviour' },
   { id: 6, card: 'red', code: 'SFP', label: 'Serious foul play' },
 ]
 const event = (over: Partial<MatchEvent> = {}): MatchEvent => ({
@@ -34,7 +34,7 @@ const event = (over: Partial<MatchEvent> = {}): MatchEvent => ({
   narrative: null,
   first_caution_id: null,
   code: 'UB',
-  codeLabel: 'Unsporting behavior',
+  codeLabel: 'Unsporting behaviour',
   ...over,
 })
 const card = (over: Partial<EventDraft> = {}): EventDraft => ({
@@ -72,7 +72,7 @@ test('the period follows from the minute and the half length', () => {
   expect(guessPeriod('x', 40)).toBe('')
 })
 
-test('a card needs a team, color, matching reason, and a name or number', () => {
+test('a card needs a team, colour, matching reason, and a name or number', () => {
   expect(errors(card())).toEqual({})
   expect(errors({ ...emptyEvent('card'), period: '1H' })).toEqual({
     side: 'Choose a team',

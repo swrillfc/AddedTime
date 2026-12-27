@@ -72,7 +72,7 @@ test('an unused row is deleted; an archived one is hidden and still blocks its n
   expect(await deleteRow(db, 'tags', id)).toEqual({ deleted: true, usedBy: 0 })
 })
 
-test('a code already on a card keeps its color', async () => {
+test('a code already on a card keeps its colour', async () => {
   const db = createTestDb()
   const ub = (await listRows(db, 'misconduct_codes')).find((r) => r.code === 'UB')!
   await db.batch([
@@ -88,7 +88,7 @@ test('a code already on a card keeps its color', async () => {
   ])
   expect(await saveRow(db, 'misconduct_codes', { ...ub, card: 'red' }, ub.id)).toEqual({
     ok: false,
-    errors: { card: 'Used by 1 card, so its color cannot change' },
+    errors: { card: 'Used by 1 card, so its colour cannot change' },
   })
   expect(await saveRow(db, 'misconduct_codes', { ...ub, label: 'Unsporting' }, ub.id)).toMatchObject({ ok: true })
 })

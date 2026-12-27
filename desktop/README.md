@@ -1,6 +1,6 @@
 # Added Time Desktop
 
-A private Mac app for a soccer referee: assignments, match reports, pay, taxes and fitness. Everything is stored on this computer.
+A private Mac app for a football referee: assignments, match reports, pay, taxes and fitness. Everything is stored on this computer.
 
 ## Set up a Mac
 
@@ -72,3 +72,4 @@ With a password, decrypt it first with [age](https://age-encryption.org):
 - Reads go through `useDb().select`. Every write goes through `useDb().batch`, which keeps all of its statements or none.
 - Never edit a migration that has shipped. Add the next numbered file in `src-tauri/migrations/` and list it in `src-tauri/src/db.rs`, then raise `SCHEMA_VERSION` in `src/db/types.ts`.
 - Never `DROP` or rebuild a table in a migration. Migrations run in a transaction with foreign keys on, so dropping a parent table silently deletes its children (dropping `matches` would delete every card and goal). Adding tables, columns and indexes is safe. If a rebuild is ever unavoidable, run it before the SQL plugin loads, with foreign keys off, and test that no child rows are lost.
+- Write in British English, in the app, the reports and the docs, and call the game football. Names from CSS, libraries and the first migration keep their spelling.

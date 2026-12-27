@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
+import { useFilter } from '@/app/filterStore'
 
 export type PlaceKind = 'mac' | 'icloud' | 'google' | 'folder'
 /** `path` is the folder that holds, or will hold, "Added Time Backups". */
@@ -65,9 +66,15 @@ export const backUp = (trigger: 'manual' | 'auto') => call<Status>('back_up', { 
 export const inspectBackup = (path: string, password?: string) =>
   call<Manifest>('inspect_backup', { path, password: password ?? null })
 /** Both restart the app once the data is ready to be swapped in. */
-export const importBackup = (path: string, password?: string) =>
-  call<void>('import_backup', { path, password: password ?? null })
-export const undoImport = () => call<void>('undo_import')
+export const importBackup = (path: string, password?: string) => {
+  // Its choices point at rows of the data being replaced.
+  useFilter.getState().clear()
+  return call<void>('import_backup', { path, password: password ?? null })
+}
+export const undoImport = () => {
+  useFilter.getState().clear()
+  return call<void>('undo_import')
+}
 
 export const pickBackupFile = () =>
   open({ title: 'Choose a backup', filters: [{ name: 'Added Time backup', extensions: ['atbackup'] }] })

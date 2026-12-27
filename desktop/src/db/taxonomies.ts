@@ -34,7 +34,7 @@ export async function saveRow(
       if (used)
         return {
           ok: false,
-          errors: { card: `Used by ${used} ${used === 1 ? 'card' : 'cards'}, so its color cannot change` },
+          errors: { card: `Used by ${used} ${used === 1 ? 'card' : 'cards'}, so its colour cannot change` },
         }
     }
     const set = columns.map((c, i) => `${c} = ${marks[i]}`).join(', ')

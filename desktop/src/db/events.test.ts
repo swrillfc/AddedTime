@@ -31,7 +31,7 @@ test('an event is saved, read back with its code, edited and deleted, and touche
   expect((await saveEvent(db, 1, card({ minute: '45+2' }))).ok).toBe(true)
   expect(await updated()).toBeGreaterThan(0)
   const [saved] = await listEvents(db, 1)
-  expect(saved).toMatchObject({ minute: 45, added_minute: 2, code: 'UB', codeLabel: 'Unsporting behavior', person_number: '7' })
+  expect(saved).toMatchObject({ minute: 45, added_minute: 2, code: 'UB', codeLabel: 'Unsporting behaviour', person_number: '7' })
   await saveEvent(db, 1, card({ personNumber: '07' }), saved.id)
   expect((await listEvents(db, 1)).map((e) => [e.id, e.person_number])).toEqual([[saved.id, '07']])
   await db.batch([{ sql: 'UPDATE matches SET updated_at = 0', params: [] }])
@@ -68,7 +68,7 @@ test('a second caution writes both cards at once, the red linked to the first ye
   ])
 })
 
-test('a code of the wrong color is refused', async () => {
+test('a code of the wrong colour is refused', async () => {
   const db = await setup()
   expect(await saveEvent(db, 1, card({ codeId: '6' }))).toEqual({
     ok: false,

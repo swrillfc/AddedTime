@@ -12,7 +12,7 @@ import { Input, Select } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { applyBestTemplate, recipientsFor, saveReport, startReport } from '@/db/reports'
-import { finalize, logActivity, type Version } from '@/db/reportVersions'
+import { finalise, logActivity, type Version } from '@/db/reportVersions'
 import { diffReports } from '@/domain/reports/changes'
 import type { ReportField } from '@/domain/reports/definition'
 import type { ReportContent } from '@/domain/reports/facts'
@@ -95,10 +95,10 @@ function ReportEditor({ report }: { report: ReportData }) {
   const [open, setOpen] = useState<Open>(null)
   const [notice, setNotice] = useState('')
 
-  const issue = useWrite(async (opts?: Parameters<typeof finalize>[2]) => {
+  const issue = useWrite(async (opts?: Parameters<typeof finalise>[2]) => {
     // What is on the screen is what gets issued.
     await saveReport(db, report.id, values)
-    return finalize(db, report.id, opts)
+    return finalise(db, report.id, opts)
   })
   const act = useWrite(async ({ run, done }: { run: () => Promise<unknown>; done: string }) => {
     setNotice('')

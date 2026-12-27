@@ -19,7 +19,7 @@ export const testEvent = (over: Partial<MatchEvent> & { id: number }): MatchEven
   narrative: null,
   first_caution_id: null,
   code: 'UB',
-  codeLabel: 'Unsporting behavior',
+  codeLabel: 'Unsporting behaviour',
   ...over,
 })
 const card = testEvent
@@ -48,7 +48,7 @@ export const sampleFacts = (over: Partial<MatchFacts> = {}): MatchFacts => ({
   stoppageReason: null,
   stoppedMinute: null,
   officials: [
-    { id: 0, name: 'Alex Sample', email: 'alex@example.com', role: { id: 1, name: 'Center Referee' } },
+    { id: 0, name: 'Alex Sample', email: 'alex@example.com', role: { id: 1, name: 'Centre Referee' } },
     { id: 1, name: 'Jordan Example', email: 'jordan@example.com', role: { id: 2, name: 'Assistant Referee 1' } },
     { id: 2, name: 'Casey Placeholder', email: 'casey@example.com', role: { id: 3, name: 'Assistant Referee 2' } },
   ],

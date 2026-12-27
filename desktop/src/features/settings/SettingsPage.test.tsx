@@ -49,13 +49,13 @@ test('deleting something in use offers to archive it', async () => {
     },
   ])
   open('/settings/roles', db)
-  await user.click(await screen.findByRole('button', { name: 'Delete Center Referee' }))
+  await user.click(await screen.findByRole('button', { name: 'Delete Centre Referee' }))
   await user.click(screen.getByRole('button', { name: 'Delete' }))
   expect(
     await screen.findByText('Used by 1 record, so it cannot be deleted. Archive it to hide it from new entries.'),
   ).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Archive' }))
-  await waitFor(() => expect(screen.queryByRole('cell', { name: 'Center Referee' })).toBeNull())
+  await waitFor(() => expect(screen.queryByRole('cell', { name: 'Centre Referee' })).toBeNull())
 })
 
 test('an archived row can be shown and restored', async () => {

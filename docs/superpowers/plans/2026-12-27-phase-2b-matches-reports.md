@@ -29,7 +29,7 @@
 | Second caution | Saved as two entries: the second yellow with its own reason, and a red `2CT` linked to the first yellow. The app offers this when the same player gets a second yellow. |
 | Score and goals disagree | A warning, never a block. Many leagues do not record scorers. |
 | Reports | One PDF layout for opening, saving, printing (from Preview) and emailing, plus copy as text. |
-| Versions | "Mark final" makes version 1.0. Editing afterward is allowed; "Issue corrected version" makes 1.1, then 1.2. Drafts are not logged. |
+| Versions | "Mark final" makes version 1.0. Editing afterwards is allowed; "Issue corrected version" makes 1.1, then 1.2. Drafts are not logged. |
 | Corrections | A one-line reason is required. The app lists what changed, old and new. "Show changes in the PDF" is on by default. |
 | Old versions | Never altered, and their PDFs can be made again at any time. |
 | Email | Opens a draft in the Mac's mail app with the PDF attached. The app never sends. Final versions only. |
@@ -43,7 +43,7 @@ Fees and payment filters (phase 3), match workouts and half times (phases 4 and 
 
 ## Review Focus
 
-1. A match on a clock-change weekend, or entered while traveling: the kickoff shown must be the one typed (Task 1).
+1. A match on a clock-change weekend, or entered while travelling: the kickoff shown must be the one typed (Task 1).
 2. Player number "00" and "07": kept as typed, and "7" is not "07" (Task 4).
 3. Deleting a venue, field, crew member or match with history: refused or spelled out, never silent (Tasks 2 and 3).
 4. A league renamed, or a template edited, after a report is final: neither counts as a change to the report (Task 6).
@@ -162,7 +162,7 @@ export function goalTally(events: MatchEvent[]): { home: number; away: number } 
 export function saveEvent(db: Db, matchId: number, draft: EventDraft, id?: number, opts?: { secondCautionOf?: number }): Promise<Checked<EventValues>>
 ```
 
-Rules: a card needs a team, a color, a code of that color, and a name or number. A red card asks for a narrative and warns without one. Order is period, minute, added minute, then entry order. Numbers are text. The same player means same side and same number, or same name when neither has a number.
+Rules: a card needs a team, a colour, a code of that colour, and a name or number. A red card asks for a narrative and warns without one. Order is period, minute, added minute, then entry order. Numbers are text. The same player means same side and same number, or same name when neither has a number.
 
 - [ ] **Step 1: Write the failing tests:** `parseMinute` for `38`, `45+2`, `90 + 4`, and null for `abc`, `45+`, `-3`; `7`, `07` and `00` are three different players; a second yellow offers "Second caution for home #7. Also record the red card?" and accepting writes both rows in one batch with the red linked to the first yellow; declining writes only the yellow; deleting the first yellow leaves the red; a red code cannot be picked for a yellow; own goal tally; period penalties are not counted as goals; saving an event updates the match's `updated_at`; archived codes still show on old cards.
 - [ ] **Step 2: Run.** Expected: FAIL. **Step 3: Implement.** **Step 4: Run.** Expected: PASS.
@@ -180,7 +180,7 @@ CREATE TABLE report_versions (                           -- written once, never 
   id INTEGER PRIMARY KEY,
   report_id INTEGER NOT NULL REFERENCES match_reports(id) ON DELETE CASCADE,
   minor INTEGER NOT NULL CHECK (minor >= 0),             -- shown as 1.<minor>
-  finalized_at INTEGER NOT NULL,
+  finalised_at INTEGER NOT NULL,
   reason TEXT,
   show_changes INTEGER NOT NULL DEFAULT 1 CHECK (show_changes IN (0,1)),
   definition TEXT NOT NULL CHECK (json_valid(definition)),
@@ -240,11 +240,11 @@ Report order, in text and PDF: score, match facts, officials, goals, cautions an
 ```ts
 export type Change = { item: string; before: string | null; after: string | null }     // null: added or removed
 export function diffReports(before: ReportContent, after: ReportContent): Change[]
-export type Version = { id: number; label: string; finalizedAt: number; reason: string | null; showChanges: boolean
+export type Version = { id: number; label: string; finalisedAt: number; reason: string | null; showChanges: boolean
   content: ReportContent; changes: Change[]; activity: { kind: string; detail: string | null; at: number }[] }
 export function listVersions(db: Db, reportId: number): Promise<Version[]>              // newest first
 export function pendingChanges(db: Db, reportId: number): Promise<Change[]>            // now against the newest version
-export function finalize(db: Db, reportId: number, opts?: { reason: string; showChanges: boolean }): Promise<Version>
+export function finalise(db: Db, reportId: number, opts?: { reason: string; showChanges: boolean }): Promise<Version>
 export function logActivity(db: Db, versionId: number, kind: 'email_drafted' | 'pdf_saved' | 'submitted', detail?: string): Promise<void>
 ```
 
@@ -258,7 +258,7 @@ Rules: events and crew are matched by row id, so an edited card reads as one cha
 
 ### Task 7: PDF and email draft
 
-**Files:** Create `src/domain/reports/pdf.ts`, `email.ts`, `src/reports/output.ts`, `src-tauri/src/report_output.rs`, `src/assets/fonts/LiberationSans-{Regular,Bold}.ttf` with its license, and tests. Modify `lib.rs`, `Cargo.toml`.
+**Files:** Create `src/domain/reports/pdf.ts`, `email.ts`, `src/reports/output.ts`, `src-tauri/src/report_output.rs`, `src/assets/fonts/LiberationSans-{Regular,Bold}.ttf` with its licence, and tests. Modify `lib.rs`, `Cargo.toml`.
 
 **Interfaces:**
 
@@ -357,7 +357,7 @@ Dashboard: next five assignments; completed matches without a final report; matc
 
 ### Task 10: Run it for real
 
-- [ ] **Step 1: In the packaged Linux build,** log a match with crew, a second caution and a send-off; finalize its report; correct a card and issue version 1.1; quit; reopen; filter to "Red card issued"; confirm it is there.
+- [ ] **Step 1: In the packaged Linux build,** log a match with crew, a second caution and a send-off; finalise its report; correct a card and issue version 1.1; quit; reopen; filter to "Red card issued"; confirm it is there.
 - [ ] **Step 2: Back up, import, and confirm** the match, events, crew, report and both versions all return.
 - [ ] **Step 3: Load 1,500 generated matches** with 6,000 events and confirm the list and dashboard each appear in under 300 ms.
 - [ ] **Step 4: Run all tests, clippy and the build; commit.**

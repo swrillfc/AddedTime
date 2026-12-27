@@ -117,7 +117,7 @@ Files outside the app folder become readable only when picked in a dialog or dro
 - **W-2 Social Security wages are an input.** They use up the Social Security cap ($184,500.00 for 2026, $192,300.00 for 2027) before self-employment income does.
 - **Fees are separate rows from matches,** so travel pay and cancellation fees fit. One deposit covering several games shares a `payout_ref`.
 - **One drive can serve several matches,** so a tournament day is not counted three times.
-- **Misconduct codes are editable data.** The seeds follow your list, but published US Soccer sheets differ (`DR` for delay, and newer ones use `PO` instead of `PI`). A code cannot be saved against the wrong card color.
+- **Misconduct codes are editable data.** The seeds follow your list, but published US sheets differ (`DR` for delay, and newer ones use `PO` instead of `PI`). A code cannot be saved against the wrong card colour.
 - **Final reports are versioned** (1.0, 1.1 and so on). Each version is stored whole and never changed; the changelog is worked out from them. Sample: `sample-report/`.
 - **Reports keep a copy of their template,** so editing a template never changes a filed report.
 - **A fee can be partly paid** while pending or disputed. What was received counts as income.
@@ -138,7 +138,7 @@ medicare   = se_base x 2.9%
 se_tax     = ss_part + medicare
 ```
 
-Quarterly reserves use the IRS income periods (Jan to Mar, Apr to May, Jun to Aug, Sep to Dec), each computed on year-to-date figures minus what was already reserved. The 0.9% Additional Medicare Tax is not modeled. This is a planning estimate, not tax advice. Two questions for a tax preparer: whether drives from home count as business miles or commuting, and whether tournament meals meet the overnight-travel rule.
+Quarterly reserves use the IRS income periods (Jan to Mar, Apr to May, Jun to Aug, Sep to Dec), each computed on year-to-date figures minus what was already reserved. The 0.9% Additional Medicare Tax is not modelled. This is a planning estimate, not tax advice. Two questions for a tax preparer: whether drives from home count as business miles or commuting, and whether tournament meals meet the overnight-travel rule.
 
 ## 3. From GPS to heatmap
 
@@ -165,7 +165,7 @@ Solve twice, once with N negated, and keep the smaller rms. This handles corners
 
 ```
 (x, y) = Rot(θ)·p + (L/2, W/2)    in metres on the real pitch
-(u, v) = (x/L, y/W)               normalized; 0 to 1 is in play
+(u, v) = (x/L, y/W)               normalised; 0 to 1 is in play
 draw at (105·u, 68·v)             the standard pitch graphic
 ```
 
@@ -177,11 +177,11 @@ draw at (105·u, 68·v)             the standard pitch graphic
 k(d) = exp(−d² / 2σ²) / Σ exp(−j² / 2σ²)      σ = 3 m (slider 2 to 6)
 ```
 
-Each cell then holds seconds per square metre. Color tops out at the 98th percentile. First and second half share one scale when compared. The grid is drawn to a canvas under the SVG pitch lines.
+Each cell then holds seconds per square metre. Colour tops out at the 98th percentile. First and second half share one scale when compared. The grid is drawn to a canvas under the SVG pitch lines.
 
-**Finding half time.** Mark each second active if speed is over 1 m/s and the point is on the pitch. Using prefix sums in 10 s steps, choose kickoff, half lengths (nominal to +8 min) and break (5 to 25 min) that maximize activity inside the halves and inactivity outside. It is always shown as a suggestion with sliders.
+**Finding half time.** Mark each second active if speed is over 1 m/s and the point is on the pitch. Using prefix sums in 10 s steps, choose kickoff, half lengths (nominal to +8 min) and break (5 to 25 min) that maximise activity inside the halves and inactivity outside. It is always shown as a suggestion with sliders.
 
-**Automatic alignment is a starting guess only.** The usual trick, finding the track's main axis, assumes the player runs along the pitch. A center referee runs the diagonal, and an assistant covers half of one touchline. So the app offers a rough rectangle marked "estimated", and you set the corners once per field; every later match there reuses it.
+**Automatic alignment is a starting guess only.** The usual trick, finding the track's main axis, assumes the player runs along the pitch. A centre referee runs the diagonal, and an assistant covers half of one touchline. So the app offers a rough rectangle marked "estimated", and you set the corners once per field; every later match there reuses it.
 
 ### What was checked
 
@@ -190,7 +190,7 @@ Run as throwaway scripts, on simulated tracks rather than real recordings:
 | Check | Result |
 |---|---|
 | Schema loads in SQLite 3.55; foreign keys and integrity | Clean |
-| 9 kinds of invalid write (wrong-color code, paid without a date, etc.) | All rejected |
+| 9 kinds of invalid write (wrong-colour code, paid without a date, etc.) | All rejected |
 | 7,200 telemetry points (a 2-hour recording) | Stored in 15 ms, in memory |
 | Perfect corners, either direction | Under 1 mm error |
 | Corners each off by about 2 m | 0.6 to 1.3 m typical error, 1.5 m worst |

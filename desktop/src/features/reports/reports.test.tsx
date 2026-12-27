@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { deleteEvent, saveEvent } from '@/db/events'
 import { saveMatch } from '@/db/matches'
 import { getReport, saveReport, startReport } from '@/db/reports'
-import { finalize, listVersions } from '@/db/reportVersions'
+import { finalise, listVersions } from '@/db/reportVersions'
 import { saveReferee } from '@/db/settings'
 import { listTemplates } from '@/db/templates'
 import { createTestDb } from '@/db/testDb'
@@ -34,7 +34,7 @@ const yellow = { ...card, card: 'yellow' as const, codeId: '1' }
 async function issued() {
   const db = await setup()
   await saveEvent(db, 1, yellow)
-  await finalize(db, await startReport(db, 1))
+  await finalise(db, await startReport(db, 1))
   return db
 }
 const click = async (name: string | RegExp) => user.click(await screen.findByRole('button', { name }))
@@ -96,7 +96,7 @@ test('a change after 1.0 shows as pending, in the list too, until a corrected ve
   expect(screen.queryByText(/since version/)).toBeNull()
   const log = screen.getByRole('list', { name: 'Changelog' })
   const [newest, first] = within(log).getAllByRole('listitem')
-  expect(newest).toHaveTextContent(/1\.1.*Wrong code.*UB: Unsporting behavior.*DT: Dissent/)
+  expect(newest).toHaveTextContent(/1\.1.*Wrong code.*UB: Unsporting behaviour.*DT: Dissent/)
   expect(first).toHaveTextContent(/1\.0.*First final report/)
 })
 
@@ -158,7 +158,7 @@ test('copy, open and submit', async () => {
 test('a match that has a report says how many versions go with it', async () => {
   const db = await issued()
   await saveReport(db, 1, { comments: 'x' })
-  await finalize(db, 1, { reason: 'x', showChanges: true })
+  await finalise(db, 1, { reason: 'x', showChanges: true })
   renderApp('/matches/1', db)
   await click('Delete match')
   expect(await screen.findByText(/This also deletes 1 event and 1 report with 2 final versions\./)).toBeInTheDocument()

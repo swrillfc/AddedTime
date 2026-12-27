@@ -5,7 +5,7 @@ import { renderText } from '@/domain/reports/render'
 import { deleteEvent, saveEvent } from './events'
 import { saveMatch } from './matches'
 import { getMatchFacts, getReport, saveReport, startReport } from './reports'
-import { finalize, listVersions, logActivity, pendingChanges, withCorrections } from './reportVersions'
+import { finalise, listVersions, logActivity, pendingChanges, withCorrections } from './reportVersions'
 import { getReferee, saveReferee } from './settings'
 import { saveRow } from './taxonomies'
 import { createTestDb } from './testDb'
@@ -49,7 +49,7 @@ test('facts carry every looked-up name with its id, and you among the officials'
     halfMinutes: { value: 40, own: false },
     score: { ft: { home: 2, away: 1 }, ht: null },
     officials: [
-      { id: 0, name: 'Alex Sample', role: { id: 1, name: 'Center Referee' } },
+      { id: 0, name: 'Alex Sample', role: { id: 1, name: 'Centre Referee' } },
       { id: 1, name: 'Jordan Example', role: { id: 2 } },
     ],
     events: [{ id: 1, code: 'UB' }],
@@ -79,16 +79,16 @@ test('typed values are saved', async () => {
 
 test('the first final is 1.0; a correction needs a change and a reason', async () => {
   const { db, report } = await setup()
-  expect(await finalize(db, report)).toMatchObject({ label: '1.0', reason: null, changes: [] })
+  expect(await finalise(db, report)).toMatchObject({ label: '1.0', reason: null, changes: [] })
   expect((await getReport(db, 1))?.status).toBe('final')
   const why = { reason: 'Wrong player', showChanges: true }
-  await expect(finalize(db, report, why)).rejects.toThrow('Nothing has changed since version 1.0')
+  await expect(finalise(db, report, why)).rejects.toThrow('Nothing has changed since version 1.0')
   await deleteEvent(db, 1)
   expect(await pendingChanges(db, report)).toHaveLength(1)
   expect(await withCorrections(db)).toEqual(new Set([1]))
-  await expect(finalize(db, report)).rejects.toThrow('Say why this version was issued')
-  await expect(finalize(db, report, { ...why, reason: '  ' })).rejects.toThrow('Say why this version was issued')
-  const second = await finalize(db, report, why)
+  await expect(finalise(db, report)).rejects.toThrow('Say why this version was issued')
+  await expect(finalise(db, report, { ...why, reason: '  ' })).rejects.toThrow('Say why this version was issued')
+  const second = await finalise(db, report, why)
   expect(second).toMatchObject({ label: '1.1', reason: 'Wrong player', showChanges: true, changes: [{ after: null }] })
   expect(await pendingChanges(db, report)).toEqual([])
   expect(await withCorrections(db)).toEqual(new Set())
@@ -97,19 +97,19 @@ test('the first final is 1.0; a correction needs a change and a reason', async (
 test('missing items block both kinds of final', async () => {
   const { db, report } = await setup()
   await saveMatch(db, match({ time: '' }), 1)
-  await expect(finalize(db, report)).rejects.toThrow('Add the kickoff time')
+  await expect(finalise(db, report)).rejects.toThrow('Add the kickoff time')
   await saveMatch(db, match(), 1)
-  await finalize(db, report)
+  await finalise(db, report)
   await saveMatch(db, match({ fieldId: '' }), 1)
-  await expect(finalize(db, report, { reason: 'x', showChanges: true })).rejects.toThrow('Choose the field')
+  await expect(finalise(db, report, { reason: 'x', showChanges: true })).rejects.toThrow('Choose the field')
 })
 
 test('1.10 comes after 1.9, and 1.0 still reads exactly as issued', async () => {
   const { db, report } = await setup()
-  const first = renderText((await finalize(db, report)).content)
+  const first = renderText((await finalise(db, report)).content)
   for (let i = 1; i <= 10; i++) {
     await saveReport(db, report, { comments: `Correction ${i}` })
-    await finalize(db, report, { reason: `Reason ${i}`, showChanges: false })
+    await finalise(db, report, { reason: `Reason ${i}`, showChanges: false })
   }
   await saveRow(db, 'leagues', { name: 'Renamed', kind: 'league' }, 1)
   await saveReferee(db, { name: 'Someone Else', email: '' })
@@ -122,7 +122,7 @@ test('1.10 comes after 1.9, and 1.0 still reads exactly as issued', async () => 
 
 test('a stored version cannot be changed, but goes with its match', async () => {
   const { db, report } = await setup()
-  await finalize(db, report)
+  await finalise(db, report)
   await expect(sql(db, "UPDATE report_versions SET reason = 'x'")).rejects.toThrow('a final report version cannot be changed')
   await sql(db, 'DELETE FROM matches')
   expect(await db.select('SELECT id FROM report_versions')).toEqual([])
@@ -130,7 +130,7 @@ test('a stored version cannot be changed, but goes with its match', async () => 
 
 test('what was done with a version is logged; submitting marks the report', async () => {
   const { db, report } = await setup()
-  const version = await finalize(db, report)
+  const version = await finalise(db, report)
   await logActivity(db, version.id, 'email_drafted', 'a@example.com')
   await logActivity(db, version.id, 'submitted')
   expect((await listVersions(db, report))[0].activity).toMatchObject([
@@ -139,7 +139,7 @@ test('what was done with a version is logged; submitting marks the report', asyn
   ])
   expect((await getReport(db, 1))?.status).toBe('submitted')
   await saveReport(db, report, { comments: 'More' })
-  await finalize(db, report, { reason: 'More', showChanges: true })
+  await finalise(db, report, { reason: 'More', showChanges: true })
   expect((await getReport(db, 1))?.status).toBe('final')
 })
 

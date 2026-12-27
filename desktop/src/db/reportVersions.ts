@@ -10,7 +10,7 @@ export type Activity = { kind: ActivityKind; detail: string | null; at: number }
 export type Version = {
   id: number
   label: string
-  finalizedAt: number
+  finalisedAt: number
   reason: string | null
   showChanges: boolean
   content: ReportContent
@@ -22,7 +22,7 @@ export type Version = {
 type VersionRow = {
   id: number
   minor: number
-  finalized_at: number
+  finalised_at: number
   reason: string | null
   show_changes: 0 | 1
   definition: string
@@ -52,7 +52,7 @@ export async function listVersions(db: Db, reportId: number): Promise<Version[]>
   return rows.map((r, i) => ({
     id: r.id,
     label: versionLabel(r.minor),
-    finalizedAt: r.finalized_at,
+    finalisedAt: r.finalised_at,
     reason: r.reason,
     showChanges: !!r.show_changes,
     content: contents[i],
@@ -72,7 +72,7 @@ export async function withCorrections(db: Db): Promise<Set<number>> {
   // The times only narrow it down: an edit may have been undone, or not concern the report.
   const touched = await db.select<{ id: number; match_id: number }>(
     `SELECT p.id, p.match_id FROM match_reports p JOIN matches m ON m.id = p.match_id
-     WHERE max(m.updated_at, p.updated_at) >= (SELECT max(finalized_at) FROM report_versions WHERE report_id = p.id)`,
+     WHERE max(m.updated_at, p.updated_at) >= (SELECT max(finalised_at) FROM report_versions WHERE report_id = p.id)`,
   )
   const found = new Set<number>()
   for (const { id, match_id } of touched) if ((await pendingChanges(db, id)).length) found.add(match_id)
@@ -80,7 +80,7 @@ export async function withCorrections(db: Db): Promise<Set<number>> {
 }
 
 /** Issues the report as it is now: 1.0 the first time, then 1.1, 1.2 and so on. */
-export async function finalize(
+export async function finalise(
   db: Db,
   reportId: number,
   { reason, showChanges }: { reason: string; showChanges: boolean } = { reason: '', showChanges: true },
@@ -96,7 +96,7 @@ export async function finalize(
   const { definition, facts, values } = content
   await db.batch([
     {
-      sql: `INSERT INTO report_versions (report_id, minor, finalized_at, reason, show_changes, definition, facts, field_values)
+      sql: `INSERT INTO report_versions (report_id, minor, finalised_at, reason, show_changes, definition, facts, field_values)
             VALUES (?, (SELECT coalesce(max(minor), -1) + 1 FROM report_versions WHERE report_id = ?), ?, ?, ?, ?, ?, ?)`,
       params: [
         reportId,

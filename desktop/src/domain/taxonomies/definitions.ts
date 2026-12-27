@@ -142,7 +142,7 @@ export const TAXONOMIES: Record<TaxonomyKey, TaxonomyDef> = {
         required: true,
         initial: 'other',
         options: [
-          { value: 'center', label: 'Center referees' },
+          { value: 'center', label: 'Centre referees' },
           { value: 'assistant', label: 'Assistant referees' },
           { value: 'fourth', label: '4th officials' },
           { value: 'other', label: 'Other' },
@@ -167,10 +167,10 @@ export const TAXONOMIES: Record<TaxonomyKey, TaxonomyDef> = {
       name,
       {
         name: 'color',
-        label: 'Color',
+        label: 'Colour',
         type: 'choice',
         options: [
-          { value: 'gray', label: 'Gray' },
+          { value: 'gray', label: 'Grey' },
           { value: 'green', label: 'Green' },
           { value: 'blue', label: 'Blue' },
           { value: 'purple', label: 'Purple' },

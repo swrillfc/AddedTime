@@ -4,7 +4,7 @@ import { reportEmail } from './email'
 import type { MatchFacts } from './facts'
 
 const version = (facts: Partial<MatchFacts> = {}, over: Partial<Version> = {}): Version => ({
-  id: 1, label: '1.0', finalizedAt: 0, reason: null, showChanges: true, content: sampleContent(facts), changes: [], activity: [], ...over,
+  id: 1, label: '1.0', finalisedAt: 0, reason: null, showChanges: true, content: sampleContent(facts), changes: [], activity: [], ...over,
 })
 
 test('the first version', () => {
@@ -15,7 +15,7 @@ test('the first version', () => {
 Attached is my match report for Lakeside United vs. Ridgeview FC, played September 12, 2026 (Piedmont Youth League, U16 Boys, game 20418).
 
 Alex Sample
-Center Referee
+Centre Referee
 `,
   })
 })

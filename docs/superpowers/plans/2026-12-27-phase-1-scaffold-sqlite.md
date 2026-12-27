@@ -70,7 +70,7 @@
 **Interfaces:**
 - Produces: `NAV: { path: string; label: string; icon: LucideIcon }[]`; `AppRoutes(): JSX.Element` exported from `App.tsx` without a router around it; npm scripts `dev`, `build` (`tsc --noEmit && vite build`), `test` (`vitest run`), `tauri`.
 
-- [ ] **Step 1: Scaffold.** Vite React TypeScript in `desktop/`, Tailwind through `@tailwindcss/vite`, alias `@` to `src`, shadcn/ui initialized with `button input label select dialog table badge switch`. In `vite.config.ts`: port 5173, `strictPort: true`, `clearScreen: false`, ignore `**/src-tauri/**`, build target `safari16`. Vitest uses `jsdom` and `src/test/setup.ts`, which loads `@testing-library/jest-dom/vitest`. Put `class="dark"` on `<html>`. Ignore `node_modules`, `dist`, `src-tauri/target`, `src-tauri/gen`.
+- [ ] **Step 1: Scaffold.** Vite React TypeScript in `desktop/`, Tailwind through `@tailwindcss/vite`, alias `@` to `src`, shadcn/ui initialised with `button input label select dialog table badge switch`. In `vite.config.ts`: port 5173, `strictPort: true`, `clearScreen: false`, ignore `**/src-tauri/**`, build target `safari16`. Vitest uses `jsdom` and `src/test/setup.ts`, which loads `@testing-library/jest-dom/vitest`. Put `class="dark"` on `<html>`. Ignore `node_modules`, `dist`, `src-tauri/target`, `src-tauri/gen`.
 
 - [ ] **Step 2: Write the failing tests**
 
@@ -451,11 +451,11 @@ test('a duplicate stays open with a message beside the field', async () => {
 test('deleting something in use offers to archive it', async () => {
   // db prepared with one match whose my_role_id is the CR role
   await open('/settings/roles')
-  await user.click(await screen.findByRole('button', { name: 'Delete Center Referee' }))
+  await user.click(await screen.findByRole('button', { name: 'Delete Centre Referee' }))
   await user.click(screen.getByRole('button', { name: 'Delete' }))
   expect(await screen.findByText('Used by 1 record, so it cannot be deleted. Archive it to hide it from new entries.')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Archive' }))
-  await waitFor(() => expect(screen.queryByRole('cell', { name: 'Center Referee' })).toBeNull())
+  await waitFor(() => expect(screen.queryByRole('cell', { name: 'Centre Referee' })).toBeNull())
 })
 test('a failed write is shown, not swallowed', async () => {
   // db.batch rejects with Error('statement 0: database is locked')

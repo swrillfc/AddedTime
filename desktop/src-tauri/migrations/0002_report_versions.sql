@@ -4,7 +4,7 @@ CREATE TABLE report_versions (                           -- written once, never 
   id INTEGER PRIMARY KEY,
   report_id INTEGER NOT NULL REFERENCES match_reports(id) ON DELETE CASCADE,
   minor INTEGER NOT NULL CHECK (minor >= 0),             -- shown as 1.<minor>
-  finalized_at INTEGER NOT NULL,
+  finalised_at INTEGER NOT NULL,
   reason TEXT,
   show_changes INTEGER NOT NULL DEFAULT 1 CHECK (show_changes IN (0,1)),
   definition TEXT NOT NULL CHECK (json_valid(definition)),
@@ -24,3 +24,11 @@ CREATE TABLE report_activity (
   at INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX report_activity_version ON report_activity(version_id);
+
+-- British spellings for the lists that came with version 1, unless someone has changed them.
+UPDATE roles SET name = 'Centre Referee' WHERE name = 'Center Referee';
+UPDATE misconduct_codes SET label = 'Unsporting behaviour' WHERE label = 'Unsporting behavior';
+UPDATE misconduct_codes SET label = 'Persistent infringement (newer sheets: PO, persistent offences)'
+  WHERE label = 'Persistent infringement (newer sheets: PO, persistent offenses)';
+UPDATE misconduct_codes SET label = 'Delaying the restart of play (some US sheets: DR)'
+  WHERE label = 'Delaying the restart of play (US Soccer sheets: DR)';

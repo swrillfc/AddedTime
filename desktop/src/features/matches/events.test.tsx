@@ -34,18 +34,18 @@ async function fillCard(minute: string, reason: string) {
   return dialog
 }
 
-test('a card is added; the period comes from the minute, and only reasons for its color are offered', async () => {
+test('a card is added; the period comes from the minute, and only reasons for its colour are offered', async () => {
   const db = await setup()
   renderApp('/matches/1', db)
   await user.click(await screen.findByRole('link', { name: 'Events' }))
-  const dialog = await fillCard('40+2', 'UB: Unsporting behavior')
+  const dialog = await fillCard('40+2', 'UB: Unsporting behaviour')
   expect(within(dialog).getByLabelText('When')).toHaveDisplayValue('First half')
   expect(within(dialog).queryByRole('option', { name: /Serious foul play/ })).toBeNull()
   await user.click(within(dialog).getByRole('button', { name: 'Save' }))
   const row = (await screen.findByRole('cell', { name: '40+2' })).closest('tr')!
   expect(row).toHaveTextContent('Lakeside')
   expect(row).toHaveTextContent('#7')
-  expect(row).toHaveTextContent('UB: Unsporting behavior')
+  expect(row).toHaveTextContent('UB: Unsporting behaviour')
 })
 
 test.each([
@@ -81,7 +81,7 @@ test('an archived reason still shows on an old card', async () => {
   await setArchived(db, 'misconduct_codes', 1, true)
   renderApp('/matches/1/events', db)
   await user.click(await screen.findByRole('button', { name: /^Edit/ }))
-  await waitFor(() => expect(screen.getByLabelText('Reason')).toHaveDisplayValue('UB: Unsporting behavior (archived)'))
+  await waitFor(() => expect(screen.getByLabelText('Reason')).toHaveDisplayValue('UB: Unsporting behaviour (archived)'))
 })
 
 test('an event is deleted after asking', async () => {

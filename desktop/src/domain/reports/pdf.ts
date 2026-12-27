@@ -81,11 +81,11 @@ const issuedBy = ({ content }: Version) => content.facts.officials.find((o) => o
 
 /** The document for pdfmake. It contains nothing that is not in the version, so it can be made again at any time. */
 export function reportPdf(version: Version): TDocumentDefinitions {
-  const { label, reason, changes, showChanges, finalizedAt, content } = version
+  const { label, reason, changes, showChanges, finalisedAt, content } = version
   const report = layoutReport(content)
   const replaces = replacedLabel(version)
   const me = issuedBy(version)
-  const issued = formatDateLong(toLocal(finalizedAt, content.facts.timeZone).date)
+  const issued = formatDateLong(toLocal(finalisedAt, content.facts.timeZone).date)
   // One short note sits under the score, as in most reports; more get a line of their own.
   const short = report.scoreNote.length <= 20
   const note = { text: report.scoreNote, fontSize: 8.5, color: GRAY, alignment: 'center' } as const

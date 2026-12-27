@@ -1,30 +1,40 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
+import { FilterBar, NothingFits, useMatchYears } from '@/app/FilterBar'
 import { Page } from '@/app/Shell'
 import { CardMark } from '@/components/CardMark'
+import { Button } from '@/components/ui/button'
 import { ErrorNote } from '@/components/ui/error-note'
 import type { MatchListItem, ReportStatus } from '@/db/matches'
 import type { Card } from '@/domain/matches/events'
 import { STATUSES } from '@/domain/matches/values'
 import { formatDate, formatTime } from '@/domain/time'
+import { count } from '@/lib/format'
 import { useMatches, useWithCorrections } from './useMatches'
 
 const REPORT: Record<ReportStatus, string> = { draft: 'Draft', final: 'Final', submitted: 'Submitted' }
 
 export function MatchListPage() {
   const matches = useMatches()
+  const years = useMatchYears()
+  const error = matches.error ?? years.error
+  const empty = years.data?.length === 0
   return (
     <Page title="Matches & Reports" action={<AddMatch />}>
-      {matches.error && <ErrorNote what="Your matches could not be read." error={matches.error} />}
-      {matches.data?.length === 0 && (
-        <p className="max-w-prose text-muted-foreground">
-          Log your first match, past or upcoming. Cards, goals and the match report are added to it afterward.
-        </p>
-      )}
+      {error && <ErrorNote what="Your matches could not be read." error={error} />}
+      {empty && <FirstMatch />}
+      {years.data && !empty && <FilterBar shown={matches.data?.length} />}
+      {!empty && matches.data?.length === 0 && <NothingFits />}
       {!!matches.data?.length && <MatchTable matches={matches.data} />}
     </Page>
   )
 }
+
+export const FirstMatch = () => (
+  <p className="max-w-prose text-muted-foreground">
+    Log your first match, past or upcoming. Cards, goals and the match report are added to it afterwards.
+  </p>
+)
 
 export function AddMatch() {
   return (
@@ -38,8 +48,15 @@ export function AddMatch() {
 }
 
 const COLUMNS: [string, (m: MatchListItem, changed: boolean) => ReactNode][] = [
-  ['Date', (m) => formatDate(m.date)],
-  ['Kickoff', (m) => m.kickoffAt !== null && formatTime(m.kickoffAt, m.timeZone)],
+  [
+    'Kickoff',
+    (m) => (
+      <>
+        <div>{formatDate(m.date)}</div>
+        {m.kickoffAt !== null && <div className="text-muted-foreground">{formatTime(m.kickoffAt, m.timeZone)}</div>}
+      </>
+    ),
+  ],
   [
     'Match',
     (m) => (
@@ -53,19 +70,27 @@ const COLUMNS: [string, (m: MatchListItem, changed: boolean) => ReactNode][] = [
   ['League', (m) => [m.league, m.ageGroup].filter(Boolean).join(', ')],
   ['Field', (m) => [m.venue, m.field].filter(Boolean).join(', ')],
   ['Cards', (m) => <Cards yellows={m.yellows} reds={m.reds} />],
-  ['Status', (m) => STATUSES[m.status]],
   [
-    'Report',
-    (m, changed) =>
-      changed ? (
-        <span className="text-caution">Corrections not issued</span>
-      ) : (
-        m.reportStatus && REPORT[m.reportStatus]
-      ),
+    'Status',
+    (m, changed) => (
+      <>
+        <div>{STATUSES[m.status]}</div>
+        {changed ? (
+          <div className="text-caution">Corrections not issued</div>
+        ) : (
+          m.reportStatus && <div className="text-muted-foreground">{REPORT[m.reportStatus]}</div>
+        )}
+      </>
+    ),
   ],
 ]
 
+/** Drawing years of matches at once takes a noticeable moment, and the newest are what is usually wanted. */
+const AT_FIRST = 200
+
 function MatchTable({ matches }: { matches: MatchListItem[] }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? matches : matches.slice(0, AT_FIRST)
   const { data: corrections } = useWithCorrections()
   return (
     <div className="overflow-x-auto">
@@ -80,7 +105,7 @@ function MatchTable({ matches }: { matches: MatchListItem[] }) {
           </tr>
         </thead>
         <tbody>
-          {matches.map((m) => (
+          {shown.map((m) => (
             <tr key={m.id} className="border-b hover:bg-muted/40">
               {COLUMNS.map(([label, cell]) => (
                 <td
@@ -98,6 +123,11 @@ function MatchTable({ matches }: { matches: MatchListItem[] }) {
           ))}
         </tbody>
       </table>
+      {shown.length < matches.length && (
+        <Button variant="outline" className="mt-4" onClick={() => setAll(true)}>
+          Show all {count(matches.length, 'match', 'matches')}
+        </Button>
+      )}
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { type Checked, sameName } from '@/domain/checked'
+import { type MatchFilter, matchWhere, NO_FILTER } from '@/domain/filters'
 import {
   type MatchColumns,
   type MatchContext,
@@ -23,6 +24,7 @@ export type MatchListItem = {
   league: string | null
   ageGroup: string | null
   role: string
+  roleName: string
   venue: string | null
   field: string | null
   status: MatchStatus
@@ -33,10 +35,12 @@ export type MatchListItem = {
   reportStatus: ReportStatus | null
 }
 
-export function listMatches(db: Db): Promise<MatchListItem[]> {
+export function listMatches(db: Db, filter: MatchFilter = NO_FILTER): Promise<MatchListItem[]> {
+  const where = matchWhere(filter)
   return db.select<MatchListItem>(
     `SELECT m.id, m.match_date AS date, m.kickoff_at AS kickoffAt, m.timezone AS timeZone,
             m.home_team AS home, m.away_team AS away, l.name AS league, g.name AS ageGroup, r.code AS role,
+            r.name AS roleName,
             v.name AS venue, f.name AS field, m.status,
             coalesce(m.et_home, m.ft_home) AS ftHome, coalesce(m.et_away, m.ft_away) AS ftAway,
             (SELECT count(*) FROM match_events e WHERE e.match_id = m.id AND e.card = 'yellow') AS yellows,
@@ -49,8 +53,18 @@ export function listMatches(db: Db): Promise<MatchListItem[]> {
      LEFT JOIN fields f ON f.id = m.field_id
      LEFT JOIN venues v ON v.id = f.venue_id
      LEFT JOIN match_reports p ON p.match_id = m.id
+     WHERE ${where.sql}
      ORDER BY m.match_date DESC, m.kickoff_at IS NULL, m.kickoff_at DESC, m.id DESC`,
+    where.params,
   )
+}
+
+/** Every year with a match, newest first. */
+export async function matchYears(db: Db): Promise<string[]> {
+  const rows = await db.select<{ year: string }>(
+    'SELECT DISTINCT substr(match_date, 1, 4) AS year FROM matches ORDER BY year DESC',
+  )
+  return rows.map((r) => r.year)
 }
 
 export async function saveMatch(

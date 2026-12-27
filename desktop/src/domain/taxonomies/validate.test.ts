@@ -33,3 +33,10 @@ test('a card code may repeat for another card or edition, but not for the same o
   expect(code({ code: 'UB', card: 'yellow', edition: '2026' })).toMatchObject({ ok: true })
   expect(code({ code: 'UB', card: 'red' })).toMatchObject({ ok: true, values: { edition: '', is_second_caution: 0 } })
 })
+
+test('report addresses: several are fine, a bad one is refused', () => {
+  const check = (report_email: string) => validate(TAXONOMIES.leagues, { name: 'L', kind: 'league', report_email }, [])
+  const ok = check(' a@example.com ,b@example.org')
+  expect(ok.ok && ok.values.report_email).toBe('a@example.com, b@example.org')
+  expect(check('a@example.com, nope')).toEqual({ ok: false, errors: { report_email: 'Not an email address: nope' } })
+})

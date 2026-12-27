@@ -8,11 +8,15 @@ use tauri_plugin_sql::{DbInstances, DbPool, Migration, MigrationKind};
 pub const DB_URL: &str = "sqlite:addedtime.db";
 
 const INIT_SQL: &str = include_str!("../migrations/0001_init.sql");
+const REPORT_VERSIONS_SQL: &str = include_str!("../migrations/0002_report_versions.sql");
 
 /// Applied migrations are checksummed: never edit one that has shipped, add the next.
 /// Never drop or rebuild a table in one: foreign keys are on, so its children would be deleted.
 pub fn migrations() -> Vec<Migration> {
-    vec![Migration { version: 1, description: "init", sql: INIT_SQL, kind: MigrationKind::Up }]
+    vec![
+        Migration { version: 1, description: "init", sql: INIT_SQL, kind: MigrationKind::Up },
+        Migration { version: 2, description: "report versions", sql: REPORT_VERSIONS_SQL, kind: MigrationKind::Up },
+    ]
 }
 
 #[derive(Deserialize)]
@@ -101,7 +105,9 @@ mod tests {
     /// connection is its own database.
     async fn test_pool() -> SqlitePool {
         let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
-        sqlx::raw_sql(INIT_SQL).execute(&pool).await.unwrap();
+        for m in migrations() {
+            sqlx::raw_sql(m.sql).execute(&pool).await.unwrap();
+        }
         pool
     }
 
@@ -143,6 +149,32 @@ mod tests {
         for m in migrations() {
             assert!(!m.sql.to_uppercase().contains("DROP TABLE"), "migration {}: see desktop/README.md", m.version);
         }
+    }
+
+    #[tokio::test]
+    async fn version_1_moves_to_version_2_with_its_rows() {
+        let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+        sqlx::raw_sql("PRAGMA foreign_keys = ON").execute(&pool).await.unwrap();
+        let list = migrations();
+        sqlx::raw_sql(list[0].sql).execute(&pool).await.unwrap();
+        sqlx::raw_sql(
+            "INSERT INTO leagues (name) VALUES ('Piedmont');
+             INSERT INTO matches (match_date, timezone, league_id, my_role_id, home_team, away_team, created_at, updated_at)
+             VALUES ('2026-09-12', 'America/New_York', 1, 1, 'A', 'B', 0, 0);",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        for m in &list[1..] {
+            sqlx::raw_sql(m.sql).execute(&pool).await.unwrap();
+        }
+        let (league, email): (String, Option<String>) =
+            sqlx::query_as("SELECT l.name, l.report_email FROM matches m JOIN leagues l ON l.id = m.league_id")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!((league.as_str(), email), ("Piedmont", None));
+        assert_eq!(list.last().unwrap().version, 2);
     }
 
     fn st(sql: &str, params: Value) -> Statement {

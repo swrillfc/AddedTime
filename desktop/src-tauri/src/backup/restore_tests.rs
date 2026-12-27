@@ -167,7 +167,7 @@ async fn an_older_backup_is_migrated_on_open() {
     let db = data.path().join("addedtime.db");
     open(&db).await.close().await;
     let sql = "CREATE TABLE later (id INTEGER PRIMARY KEY) STRICT;";
-    let next = Migration { version: 2, description: "later", sql, kind: MigrationKind::Up };
+    let next = Migration { version: 99, description: "later", sql, kind: MigrationKind::Up };
     let pool = open_with(&db, vec![next]).await;
     sqlx::query("SELECT * FROM later").fetch_all(&pool).await.unwrap();
     pool.close().await;

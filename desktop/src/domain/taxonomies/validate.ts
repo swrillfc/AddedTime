@@ -1,3 +1,4 @@
+import { splitAddresses } from '@/domain/addresses'
 import type { Field, TaxonomyDef } from './definitions'
 
 export type Value = string | number | null
@@ -33,6 +34,10 @@ function convert(field: Field, raw: unknown): { value: Value } | { error: string
       return field.options.some((o) => o.value === text) ? { value: text } : { error: 'Required' }
     case 'ref':
       return { value: Number(text) }
+    case 'emails': {
+      const { good, bad } = splitAddresses(text)
+      return bad.length ? { error: `Not an email address: ${bad.join(', ')}` } : { value: good.join(', ') }
+    }
     case 'text':
       return { value: text }
   }

@@ -73,7 +73,7 @@ async fn manifest_describes_the_contents() {
     let out = data.path().join("out.atbackup");
     let made = create(&pool, data.path(), &out, None).await.unwrap();
     let seen = inspect(&out, None).unwrap();
-    assert_eq!((seen.matches, seen.paid_cents, seen.expenses, seen.schema_version), (1, 10050, 0, 1));
+    assert_eq!((seen.matches, seen.paid_cents, seen.expenses, seen.schema_version), (1, 10050, 0, 2));
     assert_eq!(seen.created_at, made.created_at);
 }
 

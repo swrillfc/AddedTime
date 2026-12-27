@@ -23,7 +23,7 @@ export type Field = {
   /** What a blank is stored as, when the column cannot be null. */
   emptyAs?: ''
 } & (
-  | { type: 'text' | 'date' | 'flag' }
+  | { type: 'text' | 'emails' | 'date' | 'flag' }
   | { type: 'integer'; min: number; max: number }
   | { type: 'choice'; options: { value: string; label: string }[] }
   | { type: 'ref'; to: TaxonomyKey }
@@ -68,6 +68,7 @@ export const TAXONOMIES: Record<TaxonomyKey, TaxonomyDef> = {
           { value: 'school', label: 'School' },
         ],
       },
+      { name: 'report_email', label: 'Send reports to (email)', type: 'emails' },
       { name: 'default_assigner_id', label: 'Usual assigner', type: 'ref', to: 'assigners' },
       { name: 'default_platform_id', label: 'Usual payout platform', type: 'ref', to: 'payout_platforms' },
       { name: 'pay_lag_days', label: 'Days until paid', type: 'integer', min: 0, max: 365 },

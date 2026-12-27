@@ -49,7 +49,7 @@ function NewMatch({ starting }: { starting: () => MatchDraft }) {
     const result = await save.mutateAsync(draft).catch(() => null) // shown below
     if (!result?.ok) return
     if (!another) {
-      reset(starting())
+      reset()
       navigate(`/matches/${result.id}`)
       return
     }
@@ -91,7 +91,7 @@ function NewMatch({ starting }: { starting: () => MatchDraft }) {
             Save and add another
           </Button>
           {changed && (
-            <Button variant="ghost" onClick={() => reset(starting())}>
+            <Button variant="ghost" onClick={() => reset()}>
               Clear
             </Button>
           )}

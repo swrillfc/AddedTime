@@ -21,6 +21,7 @@ import {
   GOAL_KINDS,
   guessPeriod,
   type MatchEvent,
+  minuteLabel,
   PERIODS,
   PERSON_KINDS,
   personLabel,
@@ -56,7 +57,7 @@ export function EventDialog({
   const [second, setSecond] = useState<MatchEvent | null>(null)
   const [sendOffNarrative, setSendOffNarrative] = useState('')
   /** Until the user picks a period, it follows the minute. */
-  const periodChosen = useRef(!!event)
+  const periodChosen = useRef(!!event && event.period !== guessPeriod(minuteLabel(event), halfMinutes))
   const form = useFocusOnError(checked)
   const save = useWrite((also?: Parameters<typeof saveEvent>[4]) => saveEvent(db, matchId, draft, event?.id, also))
   const errors = checked && !checked.ok ? checked.errors : {}

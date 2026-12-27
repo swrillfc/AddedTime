@@ -8,6 +8,8 @@ export type Summary = {
   /** Matches that kicked off with you there. */
   worked: number
   upcoming: MatchListItem[]
+  /** Kicked off, but still marked Scheduled. */
+  needsResult: MatchListItem[]
   /** Worked, but without a final report. */
   toReport: MatchListItem[]
   byRole: Tally[]
@@ -39,6 +41,7 @@ export function summarise(matches: MatchListItem[], now: number): Summary {
       .filter((m) => m.status === 'scheduled' && ahead(m))
       .sort(soonest)
       .slice(0, 5),
+    needsResult: matches.filter((m) => m.status === 'scheduled' && !ahead(m)).sort(soonest),
     toReport: worked.filter((m) => m.reportStatus === null || m.reportStatus === 'draft').sort(soonest),
     byRole: tally(worked.map((m) => m.roleName)),
     byLeague: tally(worked.map((m) => m.league ?? 'No league')),

@@ -38,8 +38,8 @@ test('a match with new officials is saved in one batch and reads back the same',
   expect(back).toEqual({
     ...typed,
     crew: [
-      { officialId: 1, ...typed.crew[0] },
-      { officialId: 2, ...typed.crew[1] },
+      { officialId: 1, ...typed.crew[0], knownEmail: 'j@example.com' },
+      { officialId: 2, ...typed.crew[1], knownEmail: '' },
     ],
   })
   expect(await getMatch(db, 99)).toBeNull()

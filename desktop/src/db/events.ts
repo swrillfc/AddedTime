@@ -43,7 +43,9 @@ export async function saveEvent(
   /** The other yellow, to also record the send-off. */
   also?: { secondCautionOf: number; sendOffNarrative?: string },
 ): Promise<Checked<EventValues>> {
-  const codes = await db.select<{ id: number; code: string; card: string }>('SELECT id, code, card FROM misconduct_codes')
+  const codes = await db.select<{ id: number; card: string; is_second_caution: 0 | 1 }>(
+    'SELECT id, card, is_second_caution FROM misconduct_codes ORDER BY archived, id',
+  )
   const result = validateEvent(draft, codes)
   if (!result.ok) return result
   const { values } = result
@@ -60,6 +62,8 @@ export async function saveEvent(
         ]
   const other = also && (await listEvents(db, matchId)).find((e) => e.id === also.secondCautionOf)
   if (other) {
+    const reason = codes.find((c) => c.is_second_caution && c.card === 'red')
+    if (!reason) throw new Error('No red card code is marked as the second caution. Mark one in Settings, Card Codes.')
     // The player goes off at the later of the two, whichever was typed first.
     const otherIsLater = compareMoments(other, values) > 0
     const { period, minute, added_minute } = otherIsLater ? other : values
@@ -70,7 +74,7 @@ export async function saveEvent(
         minute,
         added_minute,
         card: 'red',
-        misconduct_code_id: codes.find((c) => c.code === '2CT' && c.card === 'red')?.id ?? null,
+        misconduct_code_id: reason.id,
         first_caution_id: otherIsLater ? (id ?? { $ref: 0 }) : other.id,
         narrative: also.sendOffNarrative?.trim() || null,
       }),

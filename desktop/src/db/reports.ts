@@ -1,5 +1,5 @@
 import type { MatchColumns, ScoreKey } from '@/domain/matches/match'
-import { pickTemplate, readDefinition, STANDARD } from '@/domain/reports/definition'
+import { pickTemplate, type ReportDefinition, readDefinition, STANDARD } from '@/domain/reports/definition'
 import { type MatchFacts, ME, type Named, type ReportContent } from '@/domain/reports/facts'
 import { listEvents } from './events'
 import type { ReportStatus } from './matches'
@@ -105,10 +105,10 @@ export async function startReport(db: Db, matchId: number): Promise<number> {
 }
 
 /** The template a new report would get, if this one was started from something else. */
-export async function betterTemplate(db: Db, { matchId, content }: Report): Promise<string | null> {
+export async function betterTemplate(db: Db, { matchId, content }: Report): Promise<{ name: string; definition: ReportDefinition } | null> {
   const best = await bestTemplate(db, matchId)
-  const same = JSON.stringify(readDefinition(best.definition)) === JSON.stringify(content.definition)
-  return same ? null : best.name
+  const definition = readDefinition(best.definition)
+  return JSON.stringify(definition) === JSON.stringify(content.definition) ? null : { name: best.name, definition }
 }
 
 /** Starts the report over from the best template. Answers to questions they share are kept. */

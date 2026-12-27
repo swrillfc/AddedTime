@@ -78,7 +78,7 @@ function Warnings({ id, match }: { id: number; match: MatchDraft }) {
 
 function Details({ id, saved }: { id: number; saved: MatchDraft }) {
   const db = useDb()
-  const { draft, change, reset, changed } = useDraft(`match ${id}`, saved)
+  const { draft, change, reset, changed, isLatest } = useDraft(`match ${id}`, saved)
   const save = useWrite((d: MatchDraft) => saveMatch(db, d, id))
   const form = useFocusOnError(save.data)
   const [deleting, setDeleting] = useState(false)
@@ -88,7 +88,7 @@ function Details({ id, saved }: { id: number; saved: MatchDraft }) {
     e.preventDefault()
     if (save.isPending) return
     const result = await save.mutateAsync(draft).catch(() => null) // shown below
-    if (result?.ok) reset(draft)
+    if (result?.ok && isLatest(draft)) reset()
   }
 
   return (
@@ -100,7 +100,7 @@ function Details({ id, saved }: { id: number; saved: MatchDraft }) {
             Save changes
           </Button>
           {changed && (
-            <Button variant="outline" onClick={() => reset(saved)}>
+            <Button variant="outline" onClick={() => reset()}>
               Undo changes
             </Button>
           )}

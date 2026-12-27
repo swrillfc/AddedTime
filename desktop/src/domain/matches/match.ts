@@ -3,7 +3,8 @@ import { toInstant } from '@/domain/time'
 import type { MatchStatus } from './values'
 
 export type ScoreKey = 'ht' | 'ft' | 'et' | 'pk'
-export type CrewDraft = { officialId?: number; name: string; email: string; roleId: string }
+/** `knownEmail` is the address the official had when the row was filled in: only a different one was typed here. */
+export type CrewDraft = { officialId?: number; name: string; email: string; knownEmail?: string; roleId: string }
 export type MatchDraft = {
   externalRef: string
   status: MatchStatus
@@ -62,7 +63,7 @@ export type MatchColumns = {
   notes: string | null
 }
 export type MatchValues = MatchColumns & {
-  crew: { officialId?: number; name: string; email: string; roleId: number }[]
+  crew: { officialId?: number; name: string; email: string; emailTyped: boolean; roleId: number }[]
   tagIds: number[]
 }
 
@@ -143,21 +144,28 @@ export function validateMatch(draft: MatchDraft): Checked<MatchValues> {
     return null
   }
   const halfMinutes = integer('halfMinutes', 5, 60, 'minutes')
-  const stoppedMinute = integer('stoppedMinute', 0, 150, 'a minute')
+  // The form hides these for any other status, so what they hold no longer applies.
+  const stopped = draft.status === 'abandoned' || draft.status === 'suspended'
+  const stoppedMinute = stopped ? integer('stoppedMinute', 0, 150, 'a minute') : null
   const temperature = draft.temperatureF.trim()
   if (temperature && !/^-?\d+(\.\d+)?$/.test(temperature)) errors.temperatureF = 'Enter a number'
-  if ((draft.status === 'abandoned' || draft.status === 'suspended') && !draft.stoppageReason.trim())
-    errors.stoppageReason = 'Say why the match stopped'
+  if (stopped && !draft.stoppageReason.trim()) errors.stoppageReason = 'Say why the match stopped'
 
   const { ht, ft, et, pk } = checkScores(draft.score, errors)
 
   const crew: MatchValues['crew'] = []
-  draft.crew.forEach(({ officialId, name, email, roleId }, i) => {
+  draft.crew.forEach(({ officialId, name, email, knownEmail, roleId }, i) => {
     if (!name.trim() && !email.trim()) return // a row nobody filled in
     if (!name.trim()) errors[`crew.${i}`] = 'Enter a name'
     else if (draft.crew.slice(0, i).some((c) => sameName(c.name, name))) errors[`crew.${i}`] = 'Already in the crew'
     else if (!roleId) errors[`crew.${i}`] = 'Choose a role'
-    crew.push({ ...(officialId && { officialId }), name: name.trim(), email: email.trim(), roleId: Number(roleId) })
+    crew.push({
+      ...(officialId && { officialId }),
+      name: name.trim(),
+      email: email.trim(),
+      emailTyped: email.trim() !== (knownEmail ?? ''),
+      roleId: Number(roleId),
+    })
   })
 
   return checked(
@@ -188,7 +196,7 @@ export function validateMatch(draft: MatchDraft): Checked<MatchValues> {
       weather: blankToNull(draft.weather),
       temperature_f: temperature ? Number(temperature) : null,
       field_conditions: blankToNull(draft.fieldConditions),
-      stoppage_reason: blankToNull(draft.stoppageReason),
+      stoppage_reason: stopped ? blankToNull(draft.stoppageReason) : null,
       stopped_minute: stoppedMinute,
       notes: blankToNull(draft.notes),
       crew,
@@ -231,5 +239,5 @@ export const nextMatch = (d: MatchDraft): MatchDraft => ({
   myRoleId: d.myRoleId,
   fieldId: d.fieldId,
   surface: d.surface,
-  crew: d.crew,
+  crew: d.crew.map((c) => ({ ...c, knownEmail: c.email })),
 })

@@ -21,8 +21,9 @@ export function CrewEditor({
 
   const rename = (i: number, name: string) => {
     // A known person brings their email, unless a different one was typed.
-    const typed = crew[i].email !== (known(crew[i].name)?.email ?? '')
-    change(i, { name, officialId: known(name)?.id, ...(!typed && { email: known(name)?.email ?? '' }) })
+    const typed = crew[i].email && crew[i].email !== (known(crew[i].name)?.email ?? '')
+    const knownEmail = known(name)?.email ?? ''
+    change(i, { name, officialId: known(name)?.id, knownEmail, ...(!typed && { email: knownEmail }) })
   }
 
   return (

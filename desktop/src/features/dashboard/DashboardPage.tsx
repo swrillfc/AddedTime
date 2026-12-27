@@ -1,11 +1,13 @@
 import { type ReactNode, useId } from 'react'
 import { Link } from 'react-router'
 import { FilterBar, NothingFits, useMatchYears } from '@/app/FilterBar'
+import { useFilter } from '@/app/filterStore'
 import { Page } from '@/app/Shell'
 import { CardMark } from '@/components/CardMark'
 import { ErrorNote } from '@/components/ui/error-note'
 import type { MatchListItem } from '@/db/matches'
 import { type Summary, summarise, type Tally } from '@/domain/dashboard'
+import { isFiltering } from '@/domain/filters'
 import { formatDate, formatTime } from '@/domain/time'
 import { AddMatch, FirstMatch } from '@/features/matches/MatchListPage'
 import { useMatches } from '@/features/matches/useMatches'
@@ -28,20 +30,27 @@ export function DashboardPage() {
 }
 
 function Overview({ summary }: { summary: Summary }) {
-  const { upcoming, toReport, worked, byRole, byLeague, yellows, reds } = summary
+  const filtering = useFilter((s) => isFiltering(s.filter))
+  const { upcoming, needsResult, toReport, worked, byRole, byLeague, yellows, reds } = summary
   return (
     <div className="grid grid-cols-1 gap-x-12 gap-y-10 lg:grid-cols-2">
       <Part title="Next assignments">
-        {upcoming.length ? <Matches matches={upcoming} /> : <Nothing>Nothing scheduled.</Nothing>}
+        {upcoming.length ? <Matches matches={upcoming} /> : (
+          <Nothing>{filtering ? 'Nothing scheduled that fits these filters.' : 'Nothing scheduled.'}</Nothing>
+        )}
       </Part>
+      {needsResult.length > 0 && (
+        <Part title="Needs a result">
+          <Matches matches={needsResult} />
+        </Part>
+      )}
       <Part title="Reports to finish">
         {toReport.length ? (
-          <>
-            <Matches matches={toReport.slice(0, 5)} to="/report" />
-            {toReport.length > 5 && <p className="mt-2 text-muted-foreground">And {(toReport.length - 5).toLocaleString('en-US')} more.</p>}
-          </>
+          <Matches matches={toReport} to="/report" />
         ) : (
-          <Nothing>Every match has a final report.</Nothing>
+          <Nothing>
+            {filtering ? 'No unfinished reports that fit these filters.' : 'Every match you worked has a final report.'}
+          </Nothing>
         )}
       </Part>
       {worked > 0 && (
@@ -80,21 +89,25 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 const Nothing = ({ children }: { children: string }) => <p className="text-muted-foreground">{children}</p>
 
 function Matches({ matches, to = '' }: { matches: MatchListItem[]; to?: string }) {
+  const more = matches.length - 5
   return (
-    <ul>
-      {matches.map((m) => (
-        <li key={m.id} className="grid grid-cols-[6rem_5rem_1fr_auto] gap-x-3 border-t py-2 first:border-t-0">
-          <span className="tabular-nums">{formatDate(m.date)}</span>
-          <span className="text-muted-foreground tabular-nums">
-            {m.kickoffAt !== null && formatTime(m.kickoffAt, m.timeZone)}
-          </span>
-          <Link to={`/matches/${m.id}${to}`} className="min-w-0 font-medium break-words hover:underline">
-            {m.home} vs. {m.away}
-          </Link>
-          <span className="text-muted-foreground">{m.role}</span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul>
+        {matches.slice(0, 5).map((m) => (
+          <li key={m.id} className="grid grid-cols-[6rem_5rem_1fr_auto] gap-x-3 border-t py-2 first:border-t-0">
+            <span className="tabular-nums">{formatDate(m.date)}</span>
+            <span className="text-muted-foreground tabular-nums">
+              {m.kickoffAt !== null && formatTime(m.kickoffAt, m.timeZone)}
+            </span>
+            <Link to={`/matches/${m.id}${to}`} className="min-w-0 font-medium break-words hover:underline">
+              {m.home} vs. {m.away}
+            </Link>
+            <span className="text-muted-foreground">{m.role}</span>
+          </li>
+        ))}
+      </ul>
+      {more > 0 && <p className="mt-2 text-muted-foreground">And {more.toLocaleString('en-US')} more.</p>}
+    </>
   )
 }
 

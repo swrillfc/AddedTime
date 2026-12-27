@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useDb } from '@/app/DbGate'
+import { hasDraft } from '@/app/useDraft'
 import { useWrite } from '@/app/useWrite'
 import { Field, useFocusOnError } from '@/components/form/Field'
 import { options } from '@/components/form/options'
@@ -65,10 +66,13 @@ function useAnswers(report: ReportData) {
     const latest = waiting.current.values
     waiting.current = null
     // So that returning at once, before the save is done, shows the latest.
-    client.setQueryData<ReportData>(
-      reportKey(report.matchId),
-      (r) => r && { ...r, content: { ...r.content, values: latest } },
-    )
+    // A read already under way is stopped first: it has the older answers.
+    const queryKey = reportKey(report.matchId)
+    client
+      .cancelQueries({ queryKey })
+      .then(() =>
+        client.setQueryData<ReportData>(queryKey, (r) => r && { ...r, content: { ...r.content, values: latest } }),
+      )
     mutate(latest)
   }
   useEffect(() => () => flush.current(), [])
@@ -82,7 +86,10 @@ function useAnswers(report: ReportData) {
   return { values, answer, error, flush: () => flush.current() }
 }
 
-type Open = 'email' | 'correct' | 'you' | null
+type Open = 'email' | 'correct' | 'you' | 'template' | null
+
+const answered = ({ definition, values }: ReportContent) =>
+  definition.sections.flatMap((s) => s.fields).filter((f) => values[f.id]?.trim())
 
 function ReportEditor({ report }: { report: ReportData }) {
   const db = useDb()
@@ -101,6 +108,11 @@ function ReportEditor({ report }: { report: ReportData }) {
     await saveReport(db, report.id, values)
     return finalise(db, report.id, opts)
   })
+  // The report is made from what is saved, not from what is still being typed under Details.
+  const unsaved = hasDraft(useQueryClient(), `match ${matchId}`)
+  const leftOut = (otherTemplate ? answered(content) : []).filter(
+    ({ id }) => !otherTemplate?.definition.sections.some((s) => s.fields.some((f) => f.id === id)),
+  )
   const act = useWrite(async ({ run, done }: { run: () => Promise<unknown>; done: string; failed: string }) => {
     setNotice('')
     if ((await run()) !== false) setNotice(done)
@@ -111,7 +123,10 @@ function ReportEditor({ report }: { report: ReportData }) {
   })
   const copy = () => {
     const text = renderText(newest?.content ?? content)
-    act.mutate({ run: () => navigator.clipboard.writeText(text), done: 'Copied.', failed: 'The text could not be copied.' })
+    const done = pending.length
+      ? `Copied version ${newest.label}, without your ${count(pending.length, 'newer change')}.`
+      : 'Copied.'
+    act.mutate({ run: () => navigator.clipboard.writeText(text), done, failed: 'The text could not be copied.' })
   }
   const problems: [string, Error | null][] = [
     ['Your answers could not be saved.', saveError],
@@ -158,7 +173,7 @@ function ReportEditor({ report }: { report: ReportData }) {
         )}
         {!newest && (
           <Button
-            disabled={missing.length > 0 || issue.isPending}
+            disabled={missing.length > 0 || unsaved || issue.isPending}
             onClick={() => {
               flush()
               issue.mutate(undefined)
@@ -170,11 +185,19 @@ function ReportEditor({ report }: { report: ReportData }) {
       </header>
       {problems.map(([what, error]) => error && <ErrorNote key={what} what={what} error={error} />)}
 
+      {unsaved && (
+        <p className="mb-6 text-caution">
+          This match has changes to the details that are not saved, so they are not in the report.{' '}
+          <Link className="underline underline-offset-2" to={`/matches/${matchId}`}>
+            Go to Details
+          </Link>
+        </p>
+      )}
       {pending.length > 0 && (
         <div className="mb-6 rounded-md border border-caution p-4">
           <div className="mb-2 flex items-center justify-between gap-4">
             <h3 className="font-semibold">{`${count(pending.length, 'change')} since version ${newest.label}`}</h3>
-            <Button disabled={missing.length > 0} onClick={() => setOpen('correct')}>
+            <Button disabled={missing.length > 0 || unsaved} onClick={() => setOpen('correct')}>
               Issue corrected version
             </Button>
           </div>
@@ -185,8 +208,8 @@ function ReportEditor({ report }: { report: ReportData }) {
       {otherTemplate && (
         <p className="mb-6 text-muted-foreground">
           This report was started from a different template.{' '}
-          <Button size="sm" variant="outline" disabled={template.isPending} onClick={() => template.mutate(undefined)}>
-            Use “{otherTemplate}”
+          <Button size="sm" variant="outline" disabled={template.isPending} onClick={() => (leftOut.length ? setOpen('template') : template.mutate(undefined))}>
+            Use “{otherTemplate.name}”
           </Button>
         </p>
       )}
@@ -210,6 +233,24 @@ function ReportEditor({ report }: { report: ReportData }) {
 
       {versions.length > 0 && (
         <Changelog versions={versions} onOpen={(v) => act.mutate({ run: () => openPdf(v), ...OPENING })} />
+      )}
+      {open === 'template' && otherTemplate && (
+        <Dialog title={`Use “${otherTemplate.name}”?`} onClose={() => setOpen(null)}>
+          <p>It does not ask for these, so your answers would be left out of the report:</p>
+          <ul className="mt-2 list-disc pl-5">
+            {leftOut.map((f) => (
+              <li key={f.id}>{f.label}</li>
+            ))}
+          </ul>
+          <div className="mt-6 flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setOpen(null)}>
+              Cancel
+            </Button>
+            <Button disabled={template.isPending} onClick={() => template.mutate(undefined)}>
+              Switch template
+            </Button>
+          </div>
+        </Dialog>
       )}
       {open === 'you' && <RefereeDialog onClose={() => setOpen(null)} />}
       {open === 'email' && newest && (

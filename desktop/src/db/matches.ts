@@ -80,12 +80,13 @@ export async function saveMatch(
 
   // New people first, so their row ids are known when the crew is written.
   const known = await listOfficials(db)
-  const people = crew.map(({ officialId, name, email }): Param => {
+  const people = crew.map(({ officialId, name, email, emailTyped }): Param => {
     const same = known.filter((o) => sameName(o.name, name))
     const person = same.find((o) => o.id === officialId) ?? same[0]
     if (!person)
       return { $ref: add('INSERT INTO officials (name, email) VALUES (?, ?)', [name, email || null]) }
-    if (email && email !== person.email) add('UPDATE officials SET email = ? WHERE id = ?', [email, person.id])
+    if (emailTyped && email !== (person.email ?? ''))
+      add('UPDATE officials SET email = ? WHERE id = ?', [email || null, person.id])
     return person.id
   })
 
@@ -148,7 +149,13 @@ export async function getMatch(db: Db, id: number): Promise<MatchDraft | null> {
     stoppedMinute: text(m.stopped_minute),
     notes: text(m.notes),
     tagIds: tags.map((t) => t.tag_id),
-    crew: crew.map((c) => ({ officialId: c.officialId, name: c.name, email: text(c.email), roleId: String(c.roleId) })),
+    crew: crew.map((c) => ({
+      officialId: c.officialId,
+      name: c.name,
+      email: text(c.email),
+      knownEmail: text(c.email),
+      roleId: String(c.roleId),
+    })),
   }
 }
 

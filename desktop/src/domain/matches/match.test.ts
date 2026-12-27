@@ -74,7 +74,7 @@ test('a match that stopped early says why', () => {
 test('crew: blank rows are ignored, incomplete and repeated ones are not', () => {
   const row = (name: string, roleId: string, email = '') => ({ name, roleId, email })
   const ok = validateMatch(draft({ crew: [row('', '2'), row(' Jordan Example ', '3', ' j@example.com ')] }))
-  expect(ok.ok && ok.values.crew).toEqual([{ name: 'Jordan Example', roleId: 3, email: 'j@example.com' }])
+  expect(ok.ok && ok.values.crew).toEqual([{ name: 'Jordan Example', roleId: 3, email: 'j@example.com', emailTyped: true }])
   expect(errors(draft({ crew: [row('A', ''), row('', '2', 'x@example.com'), row('B', '2'), row('b', '3')] }))).toEqual({
     'crew.0': 'Choose a role',
     'crew.1': 'Enter a name',

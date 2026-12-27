@@ -83,11 +83,19 @@ Edit a registration or requirement to attach its certificate. **Record fee** tur
 
 ## Finances
 
-1. Add what each league pays under Finances, Pay rates. Give each venue its round trip in miles under Settings, Venues.
+1. Add what each league pays under Finances, Pay rates. Give each venue its round trip in miles under Settings, Venues, or let the app look it up (below).
 2. After your matches, Fees lists those without a fee and Drives those without a drive. Each has one button to add them all. Two matches at one venue on one day are one drive.
 3. When a deposit arrives, tick the fees it covers and mark them paid. Income counts in the year it was paid.
 4. Add expenses, then edit one to attach its receipt. Receipts are copied into the app's folder and are part of every backup.
 5. Taxes shows profit by Schedule C line and what to set aside for each payment period. **Save for a spreadsheet** writes every row behind it to a CSV file.
+
+### Look up distances
+
+Optional, and free. Sign up at https://account.heigit.org, copy your key, and paste it with your home address under Settings, Home & Distances. A venue with a location then has a **Look up distance** button. The key stays in the Mac's Keychain, so a new Mac needs it again.
+
+© openrouteservice by HeiGIT | Data from OpenStreetMap
+
+### Taxes
 
 The estimate is for planning, not tax advice. Each year needs a few things from you:
 

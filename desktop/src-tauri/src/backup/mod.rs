@@ -96,23 +96,24 @@ impl From<sqlx::Error> for BackupError {
     }
 }
 
-/// Where the backup password is kept: the Keychain, except in tests.
+/// Where a secret is kept: the Keychain, except in tests.
 pub trait SecretStore: Send + Sync {
     fn get(&self) -> Result<Option<String>, String>;
     fn set(&self, value: Option<&str>) -> Result<(), String>;
 }
 
-pub struct Keychain;
+/// One entry, by its account name.
+pub struct Keychain(pub &'static str);
 
 impl Keychain {
-    fn entry() -> Result<keyring::v1::Entry, String> {
-        keyring::v1::Entry::new("com.addedtimewatchworks.desktop", "backup-password").map_err(|e| e.to_string())
+    fn entry(&self) -> Result<keyring::v1::Entry, String> {
+        keyring::v1::Entry::new("com.addedtimewatchworks.desktop", self.0).map_err(|e| e.to_string())
     }
 }
 
 impl SecretStore for Keychain {
     fn get(&self) -> Result<Option<String>, String> {
-        match Self::entry()?.get_password() {
+        match self.entry()?.get_password() {
             Ok(password) => Ok(Some(password)),
             Err(keyring::v1::Error::NoEntry) => Ok(None),
             Err(e) => Err(e.to_string()),
@@ -120,7 +121,7 @@ impl SecretStore for Keychain {
     }
 
     fn set(&self, value: Option<&str>) -> Result<(), String> {
-        let entry = Self::entry()?;
+        let entry = self.entry()?;
         match value {
             Some(password) => entry.set_password(password),
             None => match entry.delete_credential() {

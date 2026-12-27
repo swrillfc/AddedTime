@@ -45,6 +45,7 @@ export function mockBackend(initial = status(), over: Record<string, Handler> = 
   const handlers: Record<string, Handler> = {
     prepare_data_folder: () => null,
     about_app: () => ({ version: '0.1.0', updates: false }),
+    has_route_key: () => false,
     backup_status: () => current,
     set_backup_places: ({ places }) => (current = { ...current, places: places as Status['places'] }),
     set_backup_password: ({ password }) => (current = { ...current, encrypt: password !== null }),

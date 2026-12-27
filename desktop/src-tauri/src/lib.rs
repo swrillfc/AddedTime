@@ -1,5 +1,6 @@
 mod backup;
 mod db;
+mod directions;
 mod receipts;
 mod report_output;
 mod updates;
@@ -18,7 +19,11 @@ pub fn run() {
             let data_dir = app.path().app_config_dir()?;
             app.manage(backup::start(&data_dir));
             report_output::clean_outbox(&data_dir, std::time::SystemTime::now());
-            app.manage(backup::Backups::new(data_dir, app.path().home_dir()?, Box::new(backup::Keychain)));
+            app.manage(backup::Backups::new(
+                data_dir,
+                app.path().home_dir()?,
+                Box::new(backup::Keychain("backup-password")),
+            ));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -41,6 +46,9 @@ pub fn run() {
             updates::about_app,
             updates::check_for_update,
             updates::install_update,
+            directions::has_route_key,
+            directions::set_route_key,
+            directions::round_trip,
             website::open_website,
             website::fetch_json,
             website::open_in_maps,

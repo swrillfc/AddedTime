@@ -28,7 +28,7 @@ pub async fn open_in_maps(search: String) -> Result<(), String> {
     }
 }
 
-/// The only places the app asks for data: weather, and where an address is.
+/// The only places the page can ask for data from: weather, and where an address is.
 const SERVICES: [&str; 3] = ["api.open-meteo.com", "archive-api.open-meteo.com", "geocoding.geo.census.gov"];
 const MOST_BYTES: usize = 8 * 1024 * 1024;
 
@@ -36,27 +36,22 @@ fn is_service(url: &tauri::Url) -> bool {
     url.scheme() == "https" && url.port().is_none() && url.host_str().is_some_and(|h| SERVICES.contains(&h))
 }
 
-/// The page's security policy lets it talk to the app only, so the app asks on its behalf.
-#[tauri::command]
-pub async fn fetch_json(url: String) -> Result<serde_json::Value, String> {
-    let url = tauri::Url::parse(&url).ok().filter(is_service).ok_or("The app does not use this service.")?;
+pub fn client() -> Result<reqwest::Client, String> {
     // The one the updater installs, so both share it. Fails only when it is there already.
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
-    let client = reqwest::Client::builder()
+    reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(20))
         .redirect(reqwest::redirect::Policy::none())
         .user_agent("AddedTimeDesktop")
         .build()
-        .map_err(|e| e.to_string())?;
-    let mut reply = client.get(url).send().await.map_err(|e| {
+        .map_err(|e| e.to_string())
+}
+
+pub async fn answer(request: reqwest::RequestBuilder) -> Result<(u16, Vec<u8>), String> {
+    let mut reply = request.send().await.map_err(|e| {
         if e.is_timeout() { "The service took too long to answer." } else { "The service could not be reached." }
     })?;
-    match reply.status().as_u16() {
-        200 => {}
-        429 => return Err("The service has had too many requests for now.".into()),
-        code => return Err(format!("The service answered with error {code}.")),
-    }
     let mut body = Vec::new();
     while let Some(part) = reply.chunk().await.map_err(|_| "The connection was lost.")? {
         body.extend_from_slice(&part);
@@ -64,7 +59,18 @@ pub async fn fetch_json(url: String) -> Result<serde_json::Value, String> {
             return Err("The service sent too much.".into());
         }
     }
-    serde_json::from_slice(&body).map_err(|_| "The service sent something unexpected.".into())
+    Ok((reply.status().as_u16(), body))
+}
+
+/// The page's security policy lets it talk to the app only, so the app asks on its behalf.
+#[tauri::command]
+pub async fn fetch_json(url: String) -> Result<serde_json::Value, String> {
+    let url = tauri::Url::parse(&url).ok().filter(is_service).ok_or("The app does not use this service.")?;
+    match answer(client()?.get(url)).await? {
+        (200, body) => serde_json::from_slice(&body).map_err(|_| "The service sent something unexpected.".into()),
+        (429, _) => Err("The service has had too many requests for now.".into()),
+        (code, _) => Err(format!("The service answered with error {code}.")),
+    }
 }
 
 #[cfg(test)]

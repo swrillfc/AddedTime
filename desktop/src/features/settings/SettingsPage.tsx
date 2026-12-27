@@ -5,6 +5,7 @@ import { BackupPage } from '@/features/backup/BackupPage'
 import { TemplatesPage } from '@/features/reports/TemplatesPage'
 import { VenuesPage } from '@/features/venues/VenuesPage'
 import { cn } from '@/lib/utils'
+import { AppearancePage } from './AppearancePage'
 import { RefereePage } from './Referee'
 import { TaxonomyTable } from './TaxonomyTable'
 import { UpdatesPage } from './UpdatesPage'
@@ -12,6 +13,7 @@ import { UpdatesPage } from './UpdatesPage'
 /** The entries that are not simple lists. */
 const PAGES = [
   { key: 'backup', label: 'Backup & Import', page: BackupPage },
+  { key: 'appearance', label: 'Appearance', page: AppearancePage },
   { key: 'you', label: 'Your Details', page: RefereePage },
   { key: 'venues', label: 'Venues', page: VenuesPage },
   { key: 'templates', label: 'Report Templates', page: TemplatesPage },

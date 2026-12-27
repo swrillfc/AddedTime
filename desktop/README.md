@@ -79,6 +79,10 @@ Add each association you register with, when it expires, and the leagues you nee
 
 The app does not know any association's own deadlines: it works from the dates you enter.
 
+## Appearance
+
+Under Settings, Appearance: Dark (to begin with), Light, or Auto, which follows the Mac.
+
 ## Weather
 
 A match shows its forecast from 15 days before kickoff. Afterwards, the app looks up what the weather was and saves it with the match. **Fill in weather and temperature** copies it into the match, and so into the report: nothing is filled in without you. It is an estimate for the area, not a reading at the field.

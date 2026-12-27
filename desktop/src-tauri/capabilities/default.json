@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "The main window reads through the SQL plugin; all writes go through db_batch. File work is in Rust commands; the page can only ask for a file to be picked.",
   "windows": ["main"],
-  "permissions": ["core:default", "sql:default", "dialog:allow-open"]
+  "permissions": ["core:default", "core:window:allow-set-theme", "sql:default", "dialog:allow-open"]
 }

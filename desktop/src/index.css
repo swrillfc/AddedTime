@@ -3,10 +3,31 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* A referee's black kit, white lettering, and two cards.
+/* A referee's black kit, white lettering, and two cards. On white, the words of
+   a warning need a darker yellow than the card itself.
    Apart from the red +3 mark, yellow and red are reserved for warnings and
    destructive actions, so color always means the same thing. */
 :root {
+  --radius: 0.375rem;
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #17181b;
+  --card: #f2f3f5;
+  --popover: #ffffff;
+  --muted: #e2e4e9;
+  --muted-foreground: #545963;
+  --primary: #17181b;
+  --primary-foreground: #ffffff;
+  --border: #d5d8de;
+  --input: #7c818c;
+  --ring: #0a66c2;
+  --caution: #8a5600;
+  --destructive: #b3261e;
+  --yellow-card: #e3b100;
+  --brand: #d3202b;
+}
+
+.dark {
   color-scheme: dark;
   --background: #17181b;
   --foreground: #f3f4f6;
@@ -21,8 +42,8 @@
   --ring: #82c8ff;
   --caution: #f7d64a;
   --destructive: #ff8a80;
+  --yellow-card: #f7d64a;
   --brand: #f0323c;
-  --radius: 0.375rem;
 }
 
 @theme inline {
@@ -40,6 +61,7 @@
   --color-ring: var(--ring);
   --color-caution: var(--caution);
   --color-destructive: var(--destructive);
+  --color-yellow-card: var(--yellow-card);
   --color-brand: var(--brand);
   --radius-md: var(--radius);
 }

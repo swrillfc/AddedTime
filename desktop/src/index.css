@@ -4,8 +4,8 @@
 @custom-variant dark (&:is(.dark *));
 
 /* A referee's black kit, white lettering, and two cards.
-   Yellow and red are reserved for cautions and send-offs (warnings and
-   destructive actions), so color always means the same thing. */
+   Apart from the red +3 mark, yellow and red are reserved for warnings and
+   destructive actions, so color always means the same thing. */
 :root {
   color-scheme: dark;
   --background: #17181b;
@@ -21,6 +21,7 @@
   --ring: #82c8ff;
   --caution: #f7d64a;
   --destructive: #ff8a80;
+  --brand: #f0323c;
   --radius: 0.375rem;
 }
 
@@ -39,6 +40,7 @@
   --color-ring: var(--ring);
   --color-caution: var(--caution);
   --color-destructive: var(--destructive);
+  --color-brand: var(--brand);
   --radius-md: var(--radius);
 }
 

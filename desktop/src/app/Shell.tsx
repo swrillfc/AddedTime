@@ -11,7 +11,7 @@ export function Shell() {
           {/* The fourth official's added-time board */}
           <span
             aria-hidden
-            className="rounded-md border-2 border-foreground bg-background px-2 py-0.5 text-lg font-bold tabular-nums"
+            className="rounded-md border-2 border-foreground bg-background px-2 py-0.5 text-lg font-bold text-brand tabular-nums"
           >
             +3
           </span>

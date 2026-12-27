@@ -1,4 +1,8 @@
-use tauri_plugin_sql::{Migration, MigrationKind};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sqlx::{AssertSqlSafe, SqlitePool};
+use tauri::State;
+use tauri_plugin_sql::{DbInstances, DbPool, Migration, MigrationKind};
 
 /// Must match `DB_URL` in `src/db/tauriDb.ts`.
 pub const DB_URL: &str = "sqlite:addedtime.db";
@@ -10,10 +14,79 @@ pub fn migrations() -> Vec<Migration> {
     vec![Migration { version: 1, description: "init", sql: INIT_SQL, kind: MigrationKind::Up }]
 }
 
+#[derive(Deserialize)]
+pub struct Statement {
+    pub sql: String,
+    pub params: Vec<Value>,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BatchResult {
+    pub rows_affected: u64,
+    pub last_insert_id: i64,
+}
+
+/// Runs every statement in one transaction: all of them are kept, or none.
+///
+/// A param of `{"$ref": n}` is the row id inserted by statement `n` of the same
+/// batch, so a parent and its children can be saved together.
+pub async fn run_batch(pool: &SqlitePool, statements: Vec<Statement>) -> Result<Vec<BatchResult>, String> {
+    // IMMEDIATE takes the write lock up front, so a second writer waits here
+    // instead of failing part way. Dropping `tx` on any error rolls back.
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.map_err(|e| e.to_string())?;
+    let mut results: Vec<BatchResult> = Vec::with_capacity(statements.len());
+
+    for (i, Statement { sql, params }) in statements.into_iter().enumerate() {
+        let mut query = sqlx::query(AssertSqlSafe(sql));
+        for (j, param) in params.into_iter().enumerate() {
+            let fail = |why: &str| format!("statement {i}, param {j}: {why}");
+            query = match param {
+                Value::Null => query.bind(None::<String>),
+                Value::Bool(b) => query.bind(i64::from(b)),
+                Value::String(s) => query.bind(s),
+                Value::Number(n) => match (n.as_i64(), n.as_f64()) {
+                    (Some(int), _) => query.bind(int),
+                    (None, Some(float)) => query.bind(float),
+                    _ => return Err(fail("number out of range")),
+                },
+                Value::Object(o) => {
+                    let target = o.get("$ref").and_then(Value::as_u64).ok_or_else(|| fail("unsupported object"))?;
+                    let parent =
+                        results.get(target as usize).ok_or_else(|| fail("$ref must name an earlier statement"))?;
+                    query.bind(parent.last_insert_id)
+                }
+                Value::Array(_) => return Err(fail("arrays are not supported")),
+            };
+        }
+        let done = query.execute(&mut *tx).await.map_err(|e| format!("statement {i}: {e}"))?;
+        results.push(BatchResult { rows_affected: done.rows_affected(), last_insert_id: done.last_insert_rowid() });
+    }
+
+    tx.commit().await.map_err(|e| e.to_string())?;
+    Ok(results)
+}
+
+#[tauri::command]
+pub async fn db_batch(
+    instances: State<'_, DbInstances>,
+    statements: Vec<Statement>,
+) -> Result<Vec<BatchResult>, String> {
+    let pool = {
+        let open = instances.0.read().await;
+        let Some(DbPool::Sqlite(pool)) = open.get(DB_URL) else {
+            return Err("database not open".into());
+        };
+        pool.clone()
+    };
+    run_batch(&pool, statements).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sqlx::{SqlitePool, sqlite::SqlitePoolOptions};
+    use serde_json::json;
+    use sqlx::sqlite::SqlitePoolOptions;
 
     /// The real schema, in memory. One connection, because each in-memory
     /// connection is its own database.
@@ -54,5 +127,79 @@ mod tests {
         let v: Vec<i64> = migrations().iter().map(|m| m.version).collect();
         assert!(v.windows(2).all(|w| w[0] < w[1]));
         assert_eq!(v[0], 1);
+    }
+
+    fn st(sql: &str, params: Value) -> Statement {
+        Statement { sql: sql.into(), params: params.as_array().unwrap().clone() }
+    }
+
+    #[tokio::test]
+    async fn a_failed_statement_undoes_the_whole_batch() {
+        let pool = test_pool().await;
+        let insert = || st("INSERT INTO tags (name) VALUES (?)", json!(["Derby"]));
+        let err = run_batch(&pool, vec![insert(), insert()]).await.unwrap_err();
+        assert!(err.starts_with("statement 1:") && err.contains("UNIQUE"), "{err}");
+        let n: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM tags WHERE name = 'Derby'").fetch_one(&pool).await.unwrap();
+        assert_eq!(n, 0);
+    }
+
+    #[tokio::test]
+    async fn ref_links_a_child_to_its_new_parent() {
+        let pool = test_pool().await;
+        let r = run_batch(
+            &pool,
+            vec![
+                st("INSERT INTO venues (name) VALUES (?)", json!(["Complex"])),
+                st("INSERT INTO fields (venue_id, name) VALUES (?, ?)", json!([{"$ref": 0}, "1"])),
+                st("INSERT INTO fields (venue_id, name) VALUES (?, ?)", json!([{"$ref": 0}, "2"])),
+            ],
+        )
+        .await
+        .unwrap();
+        let n: i64 = sqlx::query_scalar("SELECT count(*) FROM fields WHERE venue_id = ?")
+            .bind(r[0].last_insert_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(n, 2);
+    }
+
+    #[tokio::test]
+    async fn values_keep_their_types() {
+        let pool = test_pool().await;
+        let sql = "INSERT INTO assigners (name, issues_1099, notes) VALUES (?, ?, ?)";
+        run_batch(&pool, vec![st(sql, json!(["A", true, null]))]).await.unwrap();
+        let (flag, notes): (i64, Option<String>) =
+            sqlx::query_as("SELECT issues_1099, notes FROM assigners").fetch_one(&pool).await.unwrap();
+        assert_eq!((flag, notes), (1, None));
+
+        let big: i64 = 1_798_000_000_123;
+        let sql =
+            "INSERT INTO workouts (source, started_at, ended_at, distance_m, imported_at) VALUES ('fit', ?, ?, ?, 0)";
+        run_batch(&pool, vec![st(sql, json!([big, big, 9123.5]))]).await.unwrap();
+        let row: (i64, f64) =
+            sqlx::query_as("SELECT started_at, distance_m FROM workouts").fetch_one(&pool).await.unwrap();
+        assert_eq!(row, (big, 9123.5));
+    }
+
+    #[tokio::test]
+    async fn bad_params_are_named_and_nothing_is_kept() {
+        let pool = test_pool().await;
+        for bad in [json!([[1, 2]]), json!([{"$ref": 5}]), json!([{"x": 1}])] {
+            let err = run_batch(
+                &pool,
+                vec![
+                    st("INSERT INTO tags (name) VALUES ('Temp')", json!([])),
+                    st("INSERT INTO tags (name) VALUES (?)", bad),
+                ],
+            )
+            .await
+            .unwrap_err();
+            assert!(err.starts_with("statement 1, param 0:"), "{err}");
+        }
+        let n: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM tags WHERE name = 'Temp'").fetch_one(&pool).await.unwrap();
+        assert_eq!(n, 0);
     }
 }

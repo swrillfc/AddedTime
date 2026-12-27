@@ -1,4 +1,4 @@
-# Added Time Desktop: Design v1.2 (approved; schema revised after the phase 1 review)
+# Added Time Desktop: Design v1.3 (approved; schema revised after the phase 1 review)
 
 Schema: [`2026-12-27-desktop-app-schema.sql`](2026-12-27-desktop-app-schema.sql)
 
@@ -208,12 +208,12 @@ Each user registers their own API app with callback domain `localhost`. The app 
 
 ## Backup
 
-One click writes a zip-free folder: `addedtime.db` (via `VACUUM INTO`), `backup.json`, one CSV per area, and the `receipts/` and `workouts/` files. Restore validates the JSON and loads it in one transaction after saving a copy of the current database.
+One file per backup, holding a consistent copy of the database, a CSV of each table, receipts and workout files, with an optional password. Saved automatically and on demand to this Mac, iCloud Drive, Google Drive or any folder, as ordinary files that Apple or Google syncs. There is no account and no server, and the live database never leaves the Mac. Import replaces everything after setting the current data aside, and can be undone. Details: `docs/superpowers/plans/2026-12-27-phase-2a-backup-import.md`.
 
 ## Build order
 
 1. Scaffold and SQLite
-2. Matches and reports
+2. Backup and import (2A), then matches and reports (2B)
 3. Finances and taxes
 4. File import
 5. Heatmaps and charts

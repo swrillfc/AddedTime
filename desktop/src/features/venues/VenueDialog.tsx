@@ -2,6 +2,7 @@ import { type SubmitEvent, useState } from 'react'
 import { useDb } from '@/app/DbGate'
 import { useWrite } from '@/app/useWrite'
 import { Field, useFocusOnError } from '@/components/form/Field'
+import { options } from '@/components/form/options'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { ErrorNote } from '@/components/ui/error-note'
@@ -88,11 +89,7 @@ export function VenueDialog({
                   value={field.surface}
                   onChange={(e) => changeField(i, { surface: e.target.value as Surface })}
                 >
-                  {Object.entries(SURFACES).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
+                  {options(SURFACES)}
                 </Select>
                 <Button
                   variant="ghost"

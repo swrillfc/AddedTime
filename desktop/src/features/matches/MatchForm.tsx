@@ -2,9 +2,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, type RefObject, type SubmitEvent, useRef, useState } from 'react'
 import { useDb } from '@/app/DbGate'
 import { type A11y, Field } from '@/components/form/Field'
+import { options } from '@/components/form/options'
 import { RefOptions } from '@/components/form/RefOptions'
 import { Button } from '@/components/ui/button'
 import { Input, Select } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { listVenues } from '@/db/venues'
 import { type MatchDraft, type ScoreKey, usualCrew } from '@/domain/matches/match'
 import { type MatchStatus, STATUSES, SURFACES } from '@/domain/matches/values'
@@ -106,7 +108,7 @@ export function MatchForm({
   const select = (
     label: string,
     key: TextKey,
-    options: ReactNode,
+    list: ReactNode,
     { choose = (value: string) => set({ [key]: value }), none = 'None', required = false, beside = null as ReactNode } = {},
   ) => (
     <Field label={label} error={errors[key]} required={required}>
@@ -114,7 +116,7 @@ export function MatchForm({
         <div className="flex gap-2">
           <Select {...a11y} value={draft[key] as string} onChange={(e) => choose(e.target.value)}>
             {none && <option value="">{none}</option>}
-            {options}
+            {list}
           </Select>
           {beside}
         </div>
@@ -133,8 +135,8 @@ export function MatchForm({
           <div className="grid grid-cols-4 gap-4">
             {input('Date', 'date', { type: 'date', required: true, autoFocus: startFocused })}
             {input('Kickoff', 'time', { type: 'time' })}
-            {select('Time zone', 'timeZone', entries(zones), { none: '' })}
-            {select('Status', 'status', entries(STATUSES), {
+            {select('Time zone', 'timeZone', options(zones), { none: '' })}
+            {select('Status', 'status', options(STATUSES), {
               none: '',
               choose: (status) => set({ status: status as MatchStatus }),
             })}
@@ -176,7 +178,7 @@ export function MatchForm({
                 ),
               },
             )}
-            {select('Surface', 'surface', entries(SURFACES))}
+            {select('Surface', 'surface', options(SURFACES))}
           </div>
         </Section>
 
@@ -238,10 +240,9 @@ export function MatchForm({
           </fieldset>
           <Field label="Notes">
             {(a11y) => (
-              <textarea
+              <Textarea
                 {...a11y}
                 rows={3}
-                className="w-full rounded-md border border-input bg-background px-3 py-2"
                 value={draft.notes}
                 onChange={(e) => set({ notes: e.target.value })}
               />
@@ -255,13 +256,6 @@ export function MatchForm({
     </>
   )
 }
-
-const entries = (list: Record<string, string>) =>
-  Object.entries(list).map(([value, label]) => (
-    <option key={value} value={value}>
-      {label}
-    </option>
-  ))
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (

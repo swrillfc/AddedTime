@@ -24,7 +24,7 @@ export function AppRoutes() {
         <Route path="matches">
           <Route index element={<MatchListPage />} />
           <Route path="new" element={<NewMatchPage />} />
-          <Route path=":id" element={<MatchPage />} />
+          <Route path=":id/*" element={<MatchPage />} />
         </Route>
         <Route
           path="finances"

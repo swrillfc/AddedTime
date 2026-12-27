@@ -1,5 +1,5 @@
 import { type SubmitEvent, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router'
 import { useDb } from '@/app/DbGate'
 import { Page } from '@/app/Shell'
 import { useDraft } from '@/app/useDraft'
@@ -11,6 +11,7 @@ import { ErrorNote } from '@/components/ui/error-note'
 import { deleteMatch, saveMatch } from '@/db/matches'
 import { type MatchDraft, matchWarnings, validateMatch } from '@/domain/matches/match'
 import { count } from '@/lib/format'
+import { EventsPanel } from './EventsPanel'
 import { MatchForm } from './MatchForm'
 import { useMatch, useMatchContents, useMatchContext } from './useMatches'
 
@@ -36,8 +37,27 @@ export function MatchPage() {
   return (
     <Page title={`${home} vs. ${away}`}>
       <Warnings id={id} match={match.data} />
-      <Details key={id} id={id} saved={match.data} />
+      <nav aria-label="Match" className="mb-6 flex gap-6 border-b">
+        <Tab to={`/matches/${id}`}>Details</Tab>
+        <Tab to={`/matches/${id}/events`}>Events</Tab>
+      </nav>
+      <Routes>
+        <Route index element={<Details key={id} id={id} saved={match.data} />} />
+        <Route path="events" element={<EventsPanel key={id} id={id} match={match.data} />} />
+      </Routes>
     </Page>
+  )
+}
+
+function Tab({ to, children }: { to: string; children: string }) {
+  return (
+    <NavLink
+      to={to}
+      end
+      className="-mb-px border-b-2 border-transparent pb-2 text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground"
+    >
+      {children}
+    </NavLink>
   )
 }
 

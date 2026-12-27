@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Page } from '@/app/Shell'
+import { CardMark } from '@/components/CardMark'
 import { ErrorNote } from '@/components/ui/error-note'
 import type { MatchListItem, ReportStatus } from '@/db/matches'
+import type { Card } from '@/domain/matches/events'
 import { STATUSES } from '@/domain/matches/values'
 import { formatDate, formatTime } from '@/domain/time'
 import { useMatches } from './useMatches'
@@ -92,17 +94,17 @@ function MatchTable({ matches }: { matches: MatchListItem[] }) {
 }
 
 function Cards({ yellows, reds }: { yellows: number; reds: number }) {
-  const card = (n: number, color: string, name: string) =>
+  const cards = (card: Card, n: number) =>
     n > 0 && (
       <span className="mr-3 inline-flex items-center gap-1.5">
-        <span role="img" aria-label={name} className={`inline-block h-3.5 w-2.5 rounded-[2px] ${color}`} />
+        <CardMark card={card} />
         {n}
       </span>
     )
   return (
     <>
-      {card(yellows, 'bg-caution', 'Yellow')}
-      {card(reds, 'bg-brand', 'Red')}
+      {cards('yellow', yellows)}
+      {cards('red', reds)}
     </>
   )
 }

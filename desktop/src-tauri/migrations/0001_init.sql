@@ -1,9 +1,13 @@
--- Added Time Desktop: migration 0001 (draft v1.1)
+-- Added Time Desktop: migration 0001
 -- Conventions
 --   Money       integer cents.            Mileage rates  integer mills (72.5 cents = 725).
 --   Instants    integer Unix ms, UTC.     Calendar dates TEXT 'YYYY-MM-DD', local to the match.
 --   Booleans    integer 0/1.              Telemetry      SI units (m, m/s); convert only for display.
 --   foreign_keys is switched on per connection by sqlx, so no PRAGMA is needed here.
+--   Names       NOCASE, so "Derby" and "derby" are the same name everywhere.
+--   Growing lists (match status, league type, role family, surface, workout source) are validated by
+--   the app, not by CHECK: changing a CHECK means rebuilding the table, and dropping a parent table
+--   inside a migration cascades to its children. See desktop/README.md before altering a table.
 --   STRICT makes a wrongly typed bind (e.g. JS true instead of 1) fail instead of being stored.
 
 ------------------------------------------------------------------ settings
@@ -15,7 +19,7 @@ CREATE TABLE settings (
 ------------------------------------------------------------------ taxonomies (all user-editable)
 CREATE TABLE assigners (
   id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL COLLATE NOCASE UNIQUE,
   email TEXT, phone TEXT, notes TEXT,
   issues_1099 INTEGER NOT NULL DEFAULT 0 CHECK (issues_1099 IN (0,1)),
   archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0,1))
@@ -23,8 +27,8 @@ CREATE TABLE assigners (
 
 CREATE TABLE leagues (
   id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE,
-  kind TEXT NOT NULL DEFAULT 'league' CHECK (kind IN ('league','tournament','cup','friendly','school')),
+  name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+  kind TEXT NOT NULL DEFAULT 'league',
   default_assigner_id INTEGER REFERENCES assigners(id) ON DELETE SET NULL,
   default_platform_id INTEGER REFERENCES payout_platforms(id) ON DELETE SET NULL,
   pay_lag_days INTEGER CHECK (pay_lag_days >= 0),     -- pre-fills the expected pay date
@@ -33,7 +37,7 @@ CREATE TABLE leagues (
 
 CREATE TABLE age_groups (
   id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL COLLATE NOCASE UNIQUE,
   half_minutes INTEGER NOT NULL DEFAULT 45 CHECK (half_minutes BETWEEN 5 AND 60),
   sort_order INTEGER NOT NULL DEFAULT 0,
   archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0,1))
@@ -41,26 +45,26 @@ CREATE TABLE age_groups (
 
 CREATE TABLE roles (
   id INTEGER PRIMARY KEY,
-  code TEXT NOT NULL UNIQUE,                          -- CR, AR1, AR2, 4TH
+  code TEXT NOT NULL COLLATE NOCASE UNIQUE,                          -- CR, AR1, AR2, 4TH
   name TEXT NOT NULL,
-  family TEXT NOT NULL CHECK (family IN ('center','assistant','fourth','other')),  -- Center vs. AR comparisons
+  family TEXT NOT NULL,                               -- center, assistant, fourth, other: Center vs. AR comparisons
   sort_order INTEGER NOT NULL DEFAULT 0,
   archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0,1))
 ) STRICT;
 
 CREATE TABLE tags (
   id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL COLLATE NOCASE UNIQUE,
   color TEXT,
   archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0,1))
 ) STRICT;
 
 CREATE TABLE misconduct_codes (
   id INTEGER PRIMARY KEY,
-  code TEXT NOT NULL,
+  code TEXT NOT NULL COLLATE NOCASE,
   card TEXT NOT NULL CHECK (card IN ('yellow','red')),
   label TEXT NOT NULL,
-  edition TEXT NOT NULL DEFAULT '',                   -- code sheets change by season
+  edition TEXT NOT NULL COLLATE NOCASE DEFAULT '',                   -- code sheets change by season
   is_second_caution INTEGER NOT NULL DEFAULT 0 CHECK (is_second_caution IN (0,1)),
   archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0,1)),
   UNIQUE (code, card, edition),
@@ -69,14 +73,14 @@ CREATE TABLE misconduct_codes (
 
 CREATE TABLE payout_platforms (
   id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL COLLATE NOCASE UNIQUE,
   issues_1099 INTEGER NOT NULL DEFAULT 0 CHECK (issues_1099 IN (0,1)),
   archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0,1))
 ) STRICT;
 
 CREATE TABLE seasons (
   id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL COLLATE NOCASE UNIQUE,
   starts_on TEXT NOT NULL CHECK (starts_on IS date(starts_on)),
   ends_on   TEXT NOT NULL CHECK (ends_on IS date(ends_on)),
   CHECK (ends_on >= starts_on)
@@ -85,7 +89,7 @@ CREATE TABLE seasons (
 ------------------------------------------------------------------ places and calibration
 CREATE TABLE venues (
   id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL COLLATE NOCASE UNIQUE,
   address TEXT, lat REAL, lng REAL,
   round_trip_miles REAL CHECK (round_trip_miles >= 0),   -- pre-fills new trips
   notes TEXT,
@@ -95,8 +99,8 @@ CREATE TABLE venues (
 CREATE TABLE fields (                                    -- one complex, many pitches
   id INTEGER PRIMARY KEY,
   venue_id INTEGER NOT NULL REFERENCES venues(id) ON DELETE CASCADE,
-  name TEXT NOT NULL DEFAULT 'Main',
-  surface TEXT NOT NULL DEFAULT 'grass' CHECK (surface IN ('grass','turf','indoor','other')),
+  name TEXT NOT NULL COLLATE NOCASE DEFAULT 'Main',
+  surface TEXT NOT NULL DEFAULT 'grass',                 -- grass, turf, indoor, other
   UNIQUE (venue_id, name)
 ) STRICT;
 
@@ -118,8 +122,8 @@ CREATE INDEX ix_calibrations_field ON pitch_calibrations(field_id, created_at DE
 CREATE TABLE matches (
   id INTEGER PRIMARY KEY,
   external_ref TEXT,                                     -- league game number / assigner ID
-  status TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN
-    ('scheduled','completed','cancelled','postponed','abandoned','suspended','forfeit')),
+  status TEXT NOT NULL DEFAULT 'scheduled',
+    -- scheduled, completed, cancelled, postponed, abandoned, suspended, forfeit
   match_date TEXT NOT NULL CHECK (match_date IS date(match_date)),
   kickoff_at INTEGER,                                    -- UTC ms; NULL while TBD
   timezone TEXT NOT NULL,                                -- IANA name
@@ -128,7 +132,7 @@ CREATE TABLE matches (
   age_group_id INTEGER REFERENCES age_groups(id) ON DELETE RESTRICT,
   my_role_id INTEGER NOT NULL REFERENCES roles(id) ON DELETE RESTRICT,
   field_id INTEGER REFERENCES fields(id) ON DELETE RESTRICT,
-  surface TEXT CHECK (surface IN ('grass','turf','indoor','other')),  -- copied from field, overridable
+  surface TEXT,                                          -- copied from field, overridable
   calibration_id INTEGER REFERENCES pitch_calibrations(id) ON DELETE SET NULL,  -- NULL = newest for field
   home_team TEXT NOT NULL, away_team TEXT NOT NULL,
   half_minutes INTEGER CHECK (half_minutes BETWEEN 5 AND 60),  -- overrides the age group
@@ -209,7 +213,7 @@ CREATE INDEX ix_events_code  ON match_events(misconduct_code_id) WHERE misconduc
 
 CREATE TABLE report_templates (
   id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL COLLATE NOCASE UNIQUE,
   league_id INTEGER REFERENCES leagues(id) ON DELETE CASCADE,         -- NULL = any
   age_group_id INTEGER REFERENCES age_groups(id) ON DELETE CASCADE,   -- NULL = any
   definition TEXT NOT NULL CHECK (json_valid(definition)),  -- sections, fields, required flags
@@ -235,7 +239,8 @@ CREATE TABLE fee_schedules (                             -- most specific match 
   role_id INTEGER REFERENCES roles(id) ON DELETE CASCADE,
   amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
   effective_from TEXT NOT NULL DEFAULT '2000-01-01' CHECK (effective_from IS date(effective_from)),
-  effective_to TEXT CHECK (effective_to IS date(effective_to))
+  effective_to TEXT CHECK (effective_to IS date(effective_to)),
+  CHECK (effective_to >= effective_from)
 ) STRICT;
 CREATE UNIQUE INDEX ux_fee_schedule ON fee_schedules
   (ifnull(league_id,0), ifnull(age_group_id,0), ifnull(role_id,0), effective_from);
@@ -257,7 +262,9 @@ CREATE TABLE fees (
   is_taxable INTEGER NOT NULL DEFAULT 1 CHECK (is_taxable IN (0,1)),
   on_1099 INTEGER NOT NULL DEFAULT 0 CHECK (on_1099 IN (0,1)),  -- pre-filled from assigner/platform
   notes TEXT,
-  CHECK ((status = 'paid') = (paid_on IS NOT NULL AND paid_cents IS NOT NULL))
+  -- A pending or disputed fee may be partly paid; paid_cents counts as income in the year of paid_on.
+  CHECK ((paid_on IS NULL) = (paid_cents IS NULL)),
+  CHECK (status <> 'paid' OR paid_on IS NOT NULL)
 ) STRICT;
 CREATE INDEX ix_fees_match  ON fees(match_id);
 CREATE INDEX ix_fees_status ON fees(status, expected_on);
@@ -290,7 +297,7 @@ CREATE INDEX ix_trip_matches_match ON trip_matches(match_id);
 ------------------------------------------------------------------ expenses and tax
 CREATE TABLE expense_categories (
   id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL COLLATE NOCASE UNIQUE,
   schedule_c_line TEXT,
   deductible_pct INTEGER NOT NULL DEFAULT 100 CHECK (deductible_pct BETWEEN 0 AND 100),
   archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0,1))
@@ -343,7 +350,7 @@ CREATE TABLE estimated_payments (
 ------------------------------------------------------------------ workouts and telemetry
 CREATE TABLE workouts (
   id INTEGER PRIMARY KEY,
-  source TEXT NOT NULL CHECK (source IN ('strava','fit','gpx','tcx')),
+  source TEXT NOT NULL,                                  -- strava, fit, gpx, tcx
   external_id TEXT,                                      -- Strava activity id
   name TEXT, device TEXT,
   started_at INTEGER NOT NULL, ended_at INTEGER NOT NULL,

@@ -1,23 +1,29 @@
 import type { SQLInputValue } from 'node:sqlite'
-import initSql from '../../src-tauri/migrations/0001_init.sql?raw'
 import type { BatchResult, Db, Param } from './types'
+
+const migrations = import.meta.glob<string>('../../src-tauri/migrations/*.sql', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+})
 
 /** For tests only: the real schema in Node's SQLite, behaving like run_batch in Rust. */
 export function createTestDb(): Db {
   const { DatabaseSync } = process.getBuiltinModule('node:sqlite') // hidden from Vite's bundler
   const sqlite = new DatabaseSync(':memory:')
-  sqlite.exec(initSql)
+  for (const file of Object.keys(migrations).sort()) sqlite.exec(migrations[file])
 
-  const bind = (params: Param[], results: BatchResult[] = []): SQLInputValue[] =>
+  // The plugin's select binds every number as a float; run_batch keeps integers.
+  const read = (params: Param[]) => params.map((p) => (typeof p === 'boolean' ? Number(p) : p) as SQLInputValue)
+  const write = (params: Param[], results: BatchResult[]): SQLInputValue[] =>
     params.map((p) => {
-      if (typeof p === 'boolean') return Number(p)
-      if (p !== null && typeof p === 'object') return results[p.$ref].lastInsertId
-      return p
+      const value = p !== null && typeof p === 'object' ? results[p.$ref].lastInsertId : p
+      return typeof value === 'boolean' || Number.isInteger(value) ? BigInt(value as number) : (value as SQLInputValue)
     })
 
   return {
     async select<T>(sql: string, params: Param[] = []) {
-      return sqlite.prepare(sql).all(...bind(params)).map((row) => ({ ...row }) as T)
+      return sqlite.prepare(sql).all(...read(params)).map((row) => ({ ...row }) as T)
     },
     async batch(statements) {
       const results: BatchResult[] = []
@@ -25,7 +31,7 @@ export function createTestDb(): Db {
       try {
         statements.forEach(({ sql, params }, i) => {
           try {
-            const { changes, lastInsertRowid } = sqlite.prepare(sql).run(...bind(params, results))
+            const { changes, lastInsertRowid } = sqlite.prepare(sql).run(...write(params, results))
             results.push({ rowsAffected: Number(changes), lastInsertId: Number(lastInsertRowid) })
           } catch (e) {
             throw new Error(`statement ${i}: ${(e as Error).message}`)

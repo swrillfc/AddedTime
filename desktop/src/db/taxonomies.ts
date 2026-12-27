@@ -23,6 +23,10 @@ export async function saveRow(
 
   const columns = def.fields.map((f) => f.name)
   const params = columns.map((c) => result.values[c])
+  // A blank list position means the end.
+  const marks = columns.map((c) =>
+    c === 'sort_order' ? `coalesce(?, (SELECT coalesce(max(sort_order), 0) + 1 FROM ${key}))` : '?',
+  )
 
   if (id !== undefined) {
     if (key === 'misconduct_codes' && existing.find((r) => r.id === id)?.card !== result.values.card) {
@@ -33,16 +37,11 @@ export async function saveRow(
           errors: { card: `Used by ${used} ${used === 1 ? 'card' : 'cards'}, so its color cannot change` },
         }
     }
-    const set = columns.map((c) => `${c} = ?`).join(', ')
+    const set = columns.map((c, i) => `${c} = ${marks[i]}`).join(', ')
     await db.batch([{ sql: `UPDATE ${key} SET ${set} WHERE id = ?`, params: [...params, id] }])
     return result
   }
 
-  const marks = columns.map(() => '?')
-  if (def.orderBy.startsWith('sort_order')) {
-    columns.push('sort_order')
-    marks.push(`(SELECT coalesce(max(sort_order), 0) + 1 FROM ${key})`)
-  }
   await db.batch([{ sql: `INSERT INTO ${key} (${columns.join(', ')}) VALUES (${marks.join(', ')})`, params }])
   return result
 }

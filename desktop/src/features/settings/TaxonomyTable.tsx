@@ -15,6 +15,7 @@ export function TaxonomyTable({ def }: { def: TaxonomyDef }) {
   const [showArchived, setShowArchived] = useState(false)
   const [open, setOpen] = useState<Open>(null)
   const { rows, setArchived } = useTaxonomy(def.key, showArchived)
+  const all = useTaxonomy(def.key, true).rows
   const close = () => setOpen(null)
 
   return (
@@ -33,7 +34,9 @@ export function TaxonomyTable({ def }: { def: TaxonomyDef }) {
       {rows.error && <ErrorNote what="This list could not be read." error={rows.error} />}
       {setArchived.error && <ErrorNote what="This could not be changed." error={setArchived.error} />}
       {rows.data?.length === 0 && (
-        <p className="text-muted-foreground">Nothing here yet. Add your first {def.singular}.</p>
+        <p className="text-muted-foreground">
+          {all.data?.length ? 'Everything in this list is archived.' : `Nothing here yet. Add your first ${def.singular}.`}
+        </p>
       )}
       {!!rows.data?.length && (
         <div className="overflow-x-auto">

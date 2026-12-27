@@ -43,6 +43,7 @@ export type TaxonomyDef = {
 }
 
 const name: Field = { name: 'name', label: 'Name', type: 'text', required: true, unique: true }
+const position: Field = { name: 'sort_order', label: 'List position', type: 'integer', min: 0, max: 999 }
 const byName = 'name COLLATE NOCASE'
 
 export const TAXONOMIES: Record<TaxonomyKey, TaxonomyDef> = {
@@ -115,6 +116,7 @@ export const TAXONOMIES: Record<TaxonomyKey, TaxonomyDef> = {
         max: 60,
         initial: '45',
       },
+      position,
     ],
     orderBy: 'sort_order, id',
     canArchive: true,
@@ -145,6 +147,7 @@ export const TAXONOMIES: Record<TaxonomyKey, TaxonomyDef> = {
           { value: 'other', label: 'Other' },
         ],
       },
+      position,
     ],
     orderBy: 'sort_order, id',
     canArchive: true,

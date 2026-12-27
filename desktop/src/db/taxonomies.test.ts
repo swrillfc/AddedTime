@@ -24,7 +24,7 @@ test('every column can be edited', async () => {
   for (const key of keys) {
     const columns = await db.select<{ name: string }>(`SELECT name FROM pragma_table_info('${key}')`)
     expect(TAXONOMIES[key].fields.map((f) => f.name).sort()).toEqual(
-      columns.map((c) => c.name).filter((n) => !['id', 'archived', 'sort_order'].includes(n)).sort(),
+      columns.map((c) => c.name).filter((n) => !['id', 'archived'].includes(n)).sort(),
     )
   }
 })
@@ -40,8 +40,14 @@ test('a new age group goes to the end, and editing keeps its place', async () =>
   await saveRow(db, 'age_groups', { name: 'Veterans', half_minutes: '35' })
   expect((await listRows(db, 'age_groups')).at(-1)).toMatchObject({ name: 'Veterans', half_minutes: 35 })
   const [first] = await listRows(db, 'age_groups')
-  await saveRow(db, 'age_groups', { name: 'U12 Girls', half_minutes: '30' }, first.id)
+  await saveRow(db, 'age_groups', { ...first, name: 'U12 Girls' }, first.id)
   expect((await listRows(db, 'age_groups'))[0]).toMatchObject({ id: first.id, name: 'U12 Girls' })
+})
+
+test('an age group can be put anywhere in the list', async () => {
+  const db = createTestDb()
+  await saveRow(db, 'age_groups', { name: 'U10', half_minutes: '25', sort_order: '10' })
+  expect((await listRows(db, 'age_groups'))[0]).toMatchObject({ name: 'U10' })
 })
 
 test('a league with a fee schedule is not deleted', async () => {

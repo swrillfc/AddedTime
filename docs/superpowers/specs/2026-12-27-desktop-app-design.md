@@ -1,4 +1,4 @@
-# Added Time Desktop: Design v1.1 (draft for approval)
+# Added Time Desktop: Design v1.2 (approved; schema revised after the phase 1 review)
 
 Schema: [`2026-12-27-desktop-app-schema.sql`](2026-12-27-desktop-app-schema.sql)
 
@@ -119,6 +119,8 @@ Files outside the app folder become readable only when picked in a dialog or dro
 - **One drive can serve several matches,** so a tournament day is not counted three times.
 - **Misconduct codes are editable data.** The seeds follow your list, but published US Soccer sheets differ (`DR` for delay, and newer ones use `PO` instead of `PI`). A code cannot be saved against the wrong card color.
 - **Reports keep a copy of their template,** so editing a template never changes a filed report.
+- **A fee can be partly paid** while pending or disputed. What was received counts as income.
+- **Lists that may grow are checked by the app, not the schema,** because changing a schema rule later means rebuilding the table, which would delete linked records.
 - **Automatic tags are computed.** "Red Card Issued" comes from the events and cannot drift. `tags` holds only your own labels.
 - **Strava secrets live in the macOS Keychain,** never in the database or a backup.
 

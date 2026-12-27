@@ -16,7 +16,7 @@ test.each([
 test('trims, converts, and lets a row keep its own name', () =>
   expect(validate(TAXONOMIES.age_groups, { name: ' U12 ', half_minutes: '35' }, existing, 1)).toEqual({
     ok: true,
-    values: { name: 'U12', half_minutes: 35 },
+    values: { name: 'U12', half_minutes: 35, sort_order: null },
   }))
 
 test('season dates must be real and in order', () => {

@@ -67,6 +67,13 @@ test('an archived row can be shown and restored', async () => {
   expect(await screen.findByRole('button', { name: 'Archive Assessed' })).toBeInTheDocument()
 })
 
+test('a list with only archived rows does not look empty', async () => {
+  const db = createTestDb()
+  await db.batch([{ sql: 'UPDATE tags SET archived = 1', params: [] }])
+  open('/settings/tags', db)
+  expect(await screen.findByText('Everything in this list is archived.')).toBeInTheDocument()
+})
+
 test('a league shows its assigner by name, and still offers one that was archived', async () => {
   const db = createTestDb()
   await db.batch([

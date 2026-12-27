@@ -10,6 +10,7 @@ pub const DB_URL: &str = "sqlite:addedtime.db";
 const INIT_SQL: &str = include_str!("../migrations/0001_init.sql");
 
 /// Applied migrations are checksummed: never edit one that has shipped, add the next.
+/// Never drop or rebuild a table in one: foreign keys are on, so its children would be deleted.
 pub fn migrations() -> Vec<Migration> {
     vec![Migration { version: 1, description: "init", sql: INIT_SQL, kind: MigrationKind::Up }]
 }
@@ -127,6 +128,13 @@ mod tests {
         let v: Vec<i64> = migrations().iter().map(|m| m.version).collect();
         assert!(v.windows(2).all(|w| w[0] < w[1]));
         assert_eq!(v[0], 1);
+    }
+
+    #[test]
+    fn no_migration_drops_a_table() {
+        for m in migrations() {
+            assert!(!m.sql.to_uppercase().contains("DROP TABLE"), "migration {}: see desktop/README.md", m.version);
+        }
     }
 
     fn st(sql: &str, params: Value) -> Statement {

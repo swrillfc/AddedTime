@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router'
+import { SettingsPage } from '@/features/settings/SettingsPage'
 import { Page, Shell } from './Shell'
 
 function Upcoming({ title, note }: { title: string; note: string }) {
@@ -38,7 +39,10 @@ export function AppRoutes() {
             />
           }
         />
-        <Route path="settings" element={<Upcoming title="Settings" note="Your editable lists appear here." />} />
+        <Route path="settings">
+          <Route index element={<SettingsPage />} />
+          <Route path=":key" element={<SettingsPage />} />
+        </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

@@ -59,10 +59,13 @@ function BackupTrouble() {
   )
 }
 
-export function Page({ title, children }: { title: string; children: ReactNode }) {
+export function Page({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <div className="px-8 py-7">
-      <h1 className="mb-6 text-2xl font-semibold">{title}</h1>
+      <header className="mb-6 flex items-center justify-between gap-6">
+        <h1 className="min-w-0 text-2xl font-semibold break-words">{title}</h1>
+        {action}
+      </header>
       {children}
     </div>
   )

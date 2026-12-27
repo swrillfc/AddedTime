@@ -5,8 +5,8 @@ import { Dialog } from '@/components/ui/dialog'
 import { ErrorNote } from '@/components/ui/error-note'
 import { Input, Select } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import type { Field, TaxonomyDef, TaxonomyKey } from '@/domain/taxonomies/definitions'
-import { TAXONOMIES } from '@/domain/taxonomies/definitions'
+import { RefOptions } from '@/components/form/RefOptions'
+import type { Field, TaxonomyDef } from '@/domain/taxonomies/definitions'
 import type { Row } from '@/domain/taxonomies/validate'
 import { useTaxonomy } from './useTaxonomy'
 
@@ -112,17 +112,4 @@ function FieldInput({
       }
     </FormField>
   )
-}
-
-/** Active rows, plus the current one if it has since been archived. */
-function RefOptions({ to, current }: { to: TaxonomyKey; current: string }) {
-  const { data = [] } = useTaxonomy(to, true).rows
-  return data
-    .filter((row) => !row.archived || String(row.id) === current)
-    .map((row) => (
-      <option key={row.id} value={row.id}>
-        {row[TAXONOMIES[to].titleField]}
-        {row.archived ? ' (archived)' : ''}
-      </option>
-    ))
 }

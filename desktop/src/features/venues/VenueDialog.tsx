@@ -18,7 +18,15 @@ const startingDraft = (venue?: Venue): VenueDraft => ({
   fields: venue?.fields ?? [{ name: 'Main', surface: 'grass' }],
 })
 
-export function VenueDialog({ venue, onClose }: { venue?: Venue; onClose: () => void }) {
+export function VenueDialog({
+  venue,
+  onSaved,
+  onClose,
+}: {
+  venue?: Venue
+  onSaved?: (name: string) => void
+  onClose: () => void
+}) {
   const db = useDb()
   const save = useWrite((draft: VenueDraft) => saveVenue(db, draft, venue?.id))
   const [draft, setDraft] = useState(() => startingDraft(venue))
@@ -37,7 +45,9 @@ export function VenueDialog({ venue, onClose }: { venue?: Venue; onClose: () => 
     e.preventDefault()
     if (save.isPending) return
     const result = await save.mutateAsync(draft).catch(() => null) // shown below
-    if (result?.ok) onClose()
+    if (!result?.ok) return
+    onSaved?.(result.values.name)
+    onClose()
   }
 
   const text = (label: string, key: 'name' | 'address' | 'roundTripMiles' | 'notes') => (

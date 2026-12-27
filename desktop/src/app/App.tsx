@@ -1,4 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router'
+import { MatchListPage } from '@/features/matches/MatchListPage'
+import { MatchPage } from '@/features/matches/MatchPage'
+import { NewMatchPage } from '@/features/matches/NewMatchPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { Page, Shell } from './Shell'
 
@@ -18,10 +21,11 @@ export function AppRoutes() {
           index
           element={<Upcoming title="Dashboard" note="Season totals appear here once you can log matches, in phase 2." />}
         />
-        <Route
-          path="matches"
-          element={<Upcoming title="Matches & Reports" note="Assignments and match reports arrive in phase 2." />}
-        />
+        <Route path="matches">
+          <Route index element={<MatchListPage />} />
+          <Route path="new" element={<NewMatchPage />} />
+          <Route path=":id" element={<MatchPage />} />
+        </Route>
         <Route
           path="finances"
           element={<Upcoming title="Finances & Taxes" note="Fees, mileage and expenses arrive in phase 3." />}

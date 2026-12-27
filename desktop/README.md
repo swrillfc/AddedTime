@@ -103,6 +103,16 @@ The estimate is for planning, not tax advice. Each year needs a few things from 
 - The Social Security wage base, under Taxes, Change. 2026 and 2027 are filled in.
 - An answer from a tax preparer on whether your drives count. The IRS treats many drives between home and work as commuting. Deduct drives, under Taxes, leaves them out of the estimate and keeps the log.
 
+## Insights
+
+Calculated on this Mac from the matches you worked, and narrowed by the same filters as the dashboard.
+
+- **What stands out** lists differences between your leagues, age groups, roles, venues and so on. Each needs at least 10 matches on both sides, and has to be too large to be down to chance.
+- **Compare your matches** shows the averages for any of those groups.
+- **Teams you will see again** covers your next five matches.
+
+You can also ask a question in plain words, such as "How many cautions for dissent last year?". Apple's on-device model turns the question into search settings and the app does the counting, so the numbers never come from the model. The line under each answer says what was counted. This needs an Apple silicon Mac with macOS 26 or later and Apple Intelligence. Nothing leaves your Mac.
+
 ## Appearance
 
 Under Settings, Appearance: Dark (to begin with), Light, or Auto, which follows the Mac.

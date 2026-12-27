@@ -3,11 +3,12 @@ import { Link } from 'react-router'
 import { FilterBar, NothingFits, useMatchYears } from '@/app/FilterBar'
 import { useFilter } from '@/app/filterStore'
 import { Page } from '@/app/Shell'
+import { Bars } from '@/components/Bars'
 import { CardMark } from '@/components/CardMark'
 import { ErrorNote } from '@/components/ui/error-note'
 import { earned } from '@/db/finances'
 import type { MatchListItem } from '@/db/matches'
-import { type Summary, summarise, type Tally } from '@/domain/dashboard'
+import { type Summary, summarise } from '@/domain/dashboard'
 import { isFiltering, matchWhere } from '@/domain/filters'
 import { formatDate, formatTime } from '@/domain/time'
 import { brief, type Weather } from '@/domain/weather'
@@ -160,38 +161,5 @@ function CardRate({ card, total, worked }: { card: 'yellow' | 'red'; total: numb
         <span className="text-muted-foreground">{(total / worked).toFixed(1)} per match</span>
       )}
     </p>
-  )
-}
-
-/** Counts as bars. Every bar carries its number, so nothing depends on reading lengths. */
-function Bars({ tallies }: { tallies: Tally[] }) {
-  const shown = tallies.length > 8 ? tallies.slice(0, 7) : tallies
-  const rest = tallies.slice(shown.length)
-  const rows = rest.length
-    ? [...shown, { name: `${rest.length} others`, n: rest.reduce((sum, t) => sum + t.n, 0) }]
-    : shown
-  const most = Math.max(...rows.map((t) => t.n))
-  return (
-    <table className="w-full">
-      <tbody>
-        {rows.map(({ name, n }) => (
-          <tr key={name}>
-            <th scope="row" className="w-44 py-1.5 pr-4 text-left font-normal break-words">
-              {name}
-            </th>
-            <td className="py-1.5">
-              <div className="flex items-center gap-2">
-                <div
-                  aria-hidden
-                  className="h-3.5 min-w-1 rounded-r bg-input"
-                  style={{ width: `calc((100% - 3rem) * ${n / most})` }}
-                />
-                <span className="tabular-nums">{n.toLocaleString('en-US')}</span>
-              </div>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   )
 }

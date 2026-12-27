@@ -1,6 +1,7 @@
 mod backup;
 mod db;
 mod directions;
+mod model;
 mod receipts;
 mod report_output;
 mod updates;
@@ -49,6 +50,8 @@ pub fn run() {
             directions::has_route_key,
             directions::set_route_key,
             directions::round_trip,
+            model::model_state,
+            model::ask_model,
             website::open_website,
             website::fetch_json,
             website::open_in_maps,

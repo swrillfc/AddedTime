@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { FinancesPage } from '@/features/finances/FinancesPage'
+import { InsightsPage } from '@/features/insights/InsightsPage'
 import { MatchListPage } from '@/features/matches/MatchListPage'
 import { MatchPage } from '@/features/matches/MatchPage'
 import { NewMatchPage } from '@/features/matches/NewMatchPage'
@@ -28,6 +29,7 @@ export function AppRoutes() {
         </Route>
         <Route path="registrations" element={<RegistrationsPage />} />
         <Route path="finances/*" element={<FinancesPage />} />
+        <Route path="insights" element={<InsightsPage />} />
         <Route
           path="pitch"
           element={<Upcoming title="Pitch Analytics & Heatmaps" note="Heatmaps and fitness charts arrive in phase 5." />}

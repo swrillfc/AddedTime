@@ -9,6 +9,7 @@ test('sidebar lists the sections in order', async () => {
     'Matches & Reports',
     'Registrations',
     'Finances & Taxes',
+    'Insights',
     'Pitch Analytics & Heatmaps',
     'Integrations / Import',
     'Settings',

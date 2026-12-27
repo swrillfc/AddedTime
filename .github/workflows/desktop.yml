@@ -38,6 +38,12 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
         working-directory: desktop/src-tauri
       - run: npx tauri build --debug --bundles app
+      # A normal link would stop the app from opening on a macOS without Apple's model.
+      - name: Apple's model has to be optional
+        run: |
+          cargo test --locked model -- --nocapture
+          otool -L target/debug/added-time-desktop | grep FoundationModels | grep weak
+        working-directory: desktop/src-tauri
 
   release:
     if: github.ref_type == 'tag'

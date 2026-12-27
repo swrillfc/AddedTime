@@ -226,6 +226,8 @@ One file per backup, holding a consistent copy of the database, a CSV of each ta
 - **Schedule C:** on the 2026 form, other expenses are line 27b.
 
 - **Insights:** calculated in the app first, then questions answered by Apple's on-device model. No outside AI for now.
+- **What counts as standing out:** at least 10 matches on each side, a fifth or more apart, and 4 standard errors apart. Simulated seasons with no real differences decided the 4: at 3, up to 40% of them showed a false one; at 4, at most 7%.
+- **Questions:** the model only fills in search settings, from choices the app gives it. It never sees the matches or supplies a number, and the page says what was counted. `swift/model.swift` is compiled by `build.rs` and FoundationModels is linked weakly, so the app still opens on macOS 13. The Mac build checks that.
 - **Order:** registrations, venue locations with weather, finances, insights.
 
 ## Build order

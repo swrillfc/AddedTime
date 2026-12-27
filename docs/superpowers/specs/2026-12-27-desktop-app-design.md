@@ -1,0 +1,224 @@
+# Added Time Desktop: Design v1.1 (draft for approval)
+
+Schema: [`2026-12-27-desktop-app-schema.sql`](2026-12-27-desktop-app-schema.sql)
+
+## Intent
+
+One private, local Mac app where a working referee records assignments, writes match reports, knows what is owed and what is deductible, and sees how they moved on the pitch.
+
+**Goals:** everything filters together; reports hold up later; tax totals trace back to a row; imports never freeze the window.
+**Non-goals:** multi-user, cloud sync, Windows or iOS builds, App Store distribution, filing taxes, submitting reports to leagues.
+**It fails if:** match entry is slower than a spreadsheet, a total cannot be explained, or a heatmap looks precise when its calibration was a guess.
+
+## Approaches
+
+The stack was set by the request (Tauri v2, React, local SQLite). The open choices:
+
+| Choice | Picked | Alternative and why not |
+|---|---|---|
+| SQL access | `plugin-sql`, plus one Rust command for transactions | `plugin-sql` alone: it runs each call on a connection pool, so `BEGIN` and `COMMIT` from JS can land on different connections |
+| Pitch mapping | Least-squares rigid fit to a rectangle | Four-point homography: always fits perfectly, so it hides a misplaced corner by warping the pitch |
+| Heatmap | Custom time-weighted KDE in a Web Worker | `simpleheat`: counts points, not seconds, and halves cannot share a scale |
+| State | TanStack Query for data, Zustand for the filter bar | Zustand for both: means hand-written cache invalidation |
+
+## 1. Project structure
+
+The app lives in `desktop/`, leaving the root free for the README, the privacy policy and the watch app.
+
+```
+desktop/
+  package.json  vite.config.ts  tsconfig.json  components.json  index.html
+  src/
+    main.tsx  app/            shell, sidebar, routes, persistent filter bar
+    db/                       client.ts, batch.ts, one query file per area
+    domain/                   pure TypeScript, unit tested, no React or Tauri imports
+      tax/  fees/  reports/  filters/  telemetry/  pitch/
+    workers/                  import.worker.ts, heatmap.worker.ts
+    features/                 dashboard/ matches/ finances/ pitch/ integrations/ settings/
+    components/ui/            shadcn/ui
+  src-tauri/
+    Cargo.toml  build.rs  tauri.conf.json  icons/
+    capabilities/default.json
+    migrations/0001_init.sql
+    src/  main.rs  lib.rs  db.rs  strava.rs  secrets.rs
+```
+
+Rust holds only: migration registration, `db_batch` (run a list of statements in one transaction), the Strava loopback listener, and Keychain get/set.
+
+### Cargo.toml
+
+Versions are the newest stable releases as of 12/27/2026. Tauri 3 is in alpha, so `2` is pinned deliberately.
+
+```toml
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+tauri = { version = "2.13", features = ["protocol-asset"] }
+tauri-plugin-sql = { version = "2.7", features = ["sqlite"] }
+tauri-plugin-fs = "2.8"
+tauri-plugin-dialog = "2.9"
+tauri-plugin-http = "2.10"
+tauri-plugin-opener = "2.7"
+sqlx = { version = "0.9.1", default-features = false, features = ["sqlite"] }  # must match plugin-sql
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["net", "io-util", "time"] }
+keyring = "4"          # feature flags for the macOS Keychain to be confirmed at scaffold
+```
+
+### package.json
+
+| Purpose | Packages |
+|---|---|
+| Tauri | `@tauri-apps/api` 2.13, `plugin-sql` 2.7, `plugin-fs` 2.8, `plugin-dialog` 2.9, `plugin-http` 2.10, `plugin-opener` 2.7 |
+| UI | `react` 19, `react-dom` 19, `react-router` 8, `tailwindcss` 4, `lucide-react`, shadcn/ui (copied into the repo) |
+| State and forms | `zustand` 5, `@tanstack/react-query` 5, `@tanstack/react-table` 9, `react-hook-form` 7, `zod` 4 |
+| Charts and map | `recharts` 3, `leaflet` 1.9 |
+| Import and export | `fit-file-parser` 7, `fast-xml-parser` 5, `write-excel-file` 4 |
+| Dev | `@tauri-apps/cli` 2.13, `vite` 8, `@vitejs/plugin-react` 6, `@tailwindcss/vite` 4, `typescript` 7, `vitest` 5 |
+
+`write-excel-file` replaces the usual `exceljs`, whose last release was in 2024.
+
+### capabilities/default.json
+
+```json
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "sql:default",
+    "sql:allow-execute",
+    "dialog:default",
+    "fs:allow-exists", "fs:allow-mkdir", "fs:allow-stat",
+    "fs:allow-read-file", "fs:allow-read-text-file",
+    "fs:allow-write-file", "fs:allow-write-text-file",
+    "fs:allow-copy-file", "fs:allow-remove",
+    { "identifier": "fs:scope",
+      "allow": [{ "path": "$APPDATA" }, { "path": "$APPDATA/**/*" }] },
+    { "identifier": "http:default",
+      "allow": [{ "url": "https://www.strava.com/*" }, { "url": "https://v3.api.strava.com/*" }] },
+    { "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://www.strava.com/*" }] }
+  ]
+}
+```
+
+Files outside the app folder become readable only when picked in a dialog or dropped on the window. In `tauri.conf.json`: `plugins.sql.preload` lists `sqlite:addedtime.db`, and `app.security.assetProtocol` is enabled for `$APPDATA/receipts/**/*` so receipts can be previewed.
+
+## 2. Database
+
+35 tables. The decisions worth checking:
+
+- **Mileage rates are stored by date, not tax year.** The IRS raised the 2026 business rate from 72.5 to 76 cents on July 1, so a per-year rate would misstate the second half of 2026. A trip with no rate shows as "rate missing", never as $0.00.
+- **Income counts in the year it was paid** (cash basis), using `paid_on`. An unpaid fee that is written off drops out of receivables but is not a deduction, because it was never income.
+- **W-2 Social Security wages are an input.** They use up the Social Security cap ($184,500.00 for 2026, $192,300.00 for 2027) before self-employment income does.
+- **Fees are separate rows from matches,** so travel pay and cancellation fees fit. One deposit covering several games shares a `payout_ref`.
+- **One drive can serve several matches,** so a tournament day is not counted three times.
+- **Misconduct codes are editable data.** The seeds follow your list, but published US Soccer sheets differ (`DR` for delay, and newer ones use `PO` instead of `PI`). A code cannot be saved against the wrong card color.
+- **Reports keep a copy of their template,** so editing a template never changes a filed report.
+- **Automatic tags are computed.** "Red Card Issued" comes from the events and cannot drift. `tags` holds only your own labels.
+- **Strava secrets live in the macOS Keychain,** never in the database or a backup.
+
+Binding rules for the code: booleans go in as 0/1 (the plugin would send `true` as text, which the strict tables reject). Telemetry goes in as one JSON parameter through `json_each`, a single atomic statement.
+
+### Tax estimate
+
+```
+gross      = sum of paid_cents where taxable and paid_on is in the year
+net        = gross - mileage deduction - expense deductions
+se_base    = net x 0.9235              (no SE tax if se_base < $400.00)
+ss_part    = min(se_base, max(0, wage base - W-2 SS wages)) x 12.4%
+medicare   = se_base x 2.9%
+se_tax     = ss_part + medicare
+```
+
+Quarterly reserves use the IRS income periods (Jan to Mar, Apr to May, Jun to Aug, Sep to Dec), each computed on year-to-date figures minus what was already reserved. The 0.9% Additional Medicare Tax is not modeled. This is a planning estimate, not tax advice. Two questions for a tax preparer: whether drives from home count as business miles or commuting, and whether tournament meals meet the overnight-travel rule.
+
+## 3. From GPS to heatmap
+
+**Step 1: to flat metres.** With origin (φ₀, λ₀) at the mean of the four corners, angles in radians, R = 6,371,008.8 m:
+
+```
+E = R · cos(φ₀) · (λ − λ₀)        N = R · (φ − φ₀)
+```
+
+At pitch size the curvature error is negligible. **Distance, speed and sprints are computed here, in metres, and never from pitch coordinates.**
+
+**Step 2: calibrate.** The user drags corners A(0,0), B(L,0), C(L,W), D(0,W) in order.
+
+```
+L = (|AB| + |DC|) / 2             W = (|BC| + |AD|) / 2
+pᵢ = corner i − mean of corners   tᵢ = (±L/2, ±W/2)
+θ  = atan2( Σ(pᵢₓ tᵢᵧ − pᵢᵧ tᵢₓ),  Σ(pᵢₓ tᵢₓ + pᵢᵧ tᵢᵧ) )
+rms = sqrt( mean |Rot(θ)·pᵢ − tᵢ|² )
+```
+
+Solve twice, once with N negated, and keep the smaller rms. This handles corners placed clockwise or counterclockwise. Warn above 3 m rms, refuse above 10 m.
+
+**Step 3: to the pitch.** For each GPS point p relative to the corner mean:
+
+```
+(x, y) = Rot(θ)·p + (L/2, W/2)    in metres on the real pitch
+(u, v) = (x/L, y/W)               normalized; 0 to 1 is in play
+draw at (105·u, 68·v)             the standard pitch graphic
+```
+
+**Step 4: clean and weight.** Drop fixes that imply more than 10 m/s. Weight each point by the seconds until the next one, capped at 5 s, because watches using smart recording save points at uneven intervals. Keep points up to 5 m outside the lines, since assistants work there.
+
+**Step 5: density.** On a 1 m grid padded by 12 m, split each weight across the four nearest cells, then blur horizontally and vertically with
+
+```
+k(d) = exp(−d² / 2σ²) / Σ exp(−j² / 2σ²)      σ = 3 m (slider 2 to 6)
+```
+
+Each cell then holds seconds per square metre. Color tops out at the 98th percentile. First and second half share one scale when compared. The grid is drawn to a canvas under the SVG pitch lines.
+
+**Finding half time.** Mark each second active if speed is over 1 m/s and the point is on the pitch. Using prefix sums in 10 s steps, choose kickoff, half lengths (nominal to +8 min) and break (5 to 25 min) that maximize activity inside the halves and inactivity outside. It is always shown as a suggestion with sliders.
+
+**Automatic alignment is a starting guess only.** The usual trick, finding the track's main axis, assumes the player runs along the pitch. A center referee runs the diagonal, and an assistant covers half of one touchline. So the app offers a rough rectangle marked "estimated", and you set the corners once per field; every later match there reuses it.
+
+### What was checked
+
+Run as throwaway scripts, on simulated tracks rather than real recordings:
+
+| Check | Result |
+|---|---|
+| Schema loads in SQLite 3.55; foreign keys and integrity | Clean |
+| 9 kinds of invalid write (wrong-color code, paid without a date, etc.) | All rejected |
+| 7,200 telemetry points (a 2-hour recording) | Stored in 15 ms, in memory |
+| Perfect corners, either direction | Under 1 mm error |
+| Corners each off by about 2 m | 0.6 to 1.3 m typical error, 1.5 m worst |
+| Two corners swapped | 49 m rms, caught |
+| Main-axis alignment on a diagonal patrol | 31° wrong |
+| Heatmap total against time on pitch | Equal |
+| Half-time detection, 6 simulated matches | Mostly under 1 min off, worst 2 min 13 s |
+
+## Strava
+
+Each user registers their own API app with callback domain `localhost`. The app opens the browser, listens once on `127.0.0.1` with a random `state` value and a 2-minute timeout, exchanges the code, and stores tokens in the Keychain. A custom link scheme is not used, because Strava validates a web domain.
+
+- **Cost:** since June 2026 Strava reportedly requires a paid subscription for API access. File import covers the same data without it, so nothing depends on Strava.
+- **Moving address:** Strava has announced a new API address for early 2027 with no firm date. The base URL is a setting, and both hosts are allowed.
+- **Not verified:** scopes, token lifetime, rate limits and data-retention terms. Strava's documentation site is blocked from the build environment, so these get confirmed before that phase.
+
+## Backup
+
+One click writes a zip-free folder: `addedtime.db` (via `VACUUM INTO`), `backup.json`, one CSV per area, and the `receipts/` and `workouts/` files. Restore validates the JSON and loads it in one transaction after saving a copy of the current database.
+
+## Build order
+
+1. Scaffold and SQLite
+2. Matches and reports
+3. Finances and taxes
+4. File import
+5. Heatmaps and charts
+6. Strava
+
+Each phase ends with something usable and its own tests. The cloud environment can run the interface, the tests and Rust checks, but a Mac `.app` has to be built on a Mac.
+
+## Left to the builder
+
+Visual styling within the dark, high-contrast direction; chart selection; form layout; map imagery provider for the corner tool (terms to be checked).

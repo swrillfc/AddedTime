@@ -3,21 +3,21 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Night match: a floodlit pitch, chalk lines, and a referee's two cards.
+/* A referee's black kit, white lettering, and two cards.
    Yellow and red are reserved for cautions and send-offs (warnings and
    destructive actions), so color always means the same thing. */
 :root {
   color-scheme: dark;
-  --background: #0f2320;
-  --foreground: #edf4f0;
-  --card: #16302c;
-  --popover: #1a3833;
-  --muted: #1f403a;
-  --muted-foreground: #a3bbb3;
-  --primary: #edf4f0;
-  --primary-foreground: #0f2320;
-  --border: #2b4f48;
-  --input: #6d9087;
+  --background: #17181b;
+  --foreground: #f3f4f6;
+  --card: #1f2125;
+  --popover: #26282d;
+  --muted: #33363d;
+  --muted-foreground: #b1b5bd;
+  --primary: #f3f4f6;
+  --primary-foreground: #17181b;
+  --border: #3b3e46;
+  --input: #858a95;
   --ring: #82c8ff;
   --caution: #f7d64a;
   --destructive: #ff8a80;

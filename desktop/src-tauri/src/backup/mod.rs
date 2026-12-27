@@ -6,8 +6,17 @@ pub mod restore;
 #[cfg(test)]
 mod testing;
 
+use archive::Manifest;
+use places::{Config, Found, LastRun, Origin, Place, Trigger};
+use restore::Undo;
 use serde::Serialize;
+use sqlx::SqlitePool;
+use std::collections::BTreeMap;
 use std::io;
+use std::path::{Path, PathBuf};
+use tauri::async_runtime::Mutex;
+use tauri::{AppHandle, State};
+use tauri_plugin_sql::DbInstances;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum BackupError {
@@ -85,3 +94,200 @@ impl From<sqlx::Error> for BackupError {
         Self::Io { detail: e.to_string() }
     }
 }
+
+/// Where the backup password is kept: the Keychain, except in tests.
+pub trait SecretStore: Send + Sync {
+    fn get(&self) -> Result<Option<String>, String>;
+    fn set(&self, value: Option<&str>) -> Result<(), String>;
+}
+
+pub struct Keychain;
+
+impl Keychain {
+    fn entry() -> Result<keyring::v1::Entry, String> {
+        keyring::v1::Entry::new("com.addedtimewatchworks.desktop", "backup-password").map_err(|e| e.to_string())
+    }
+}
+
+impl SecretStore for Keychain {
+    fn get(&self) -> Result<Option<String>, String> {
+        match Self::entry()?.get_password() {
+            Ok(password) => Ok(Some(password)),
+            Err(keyring::v1::Error::NoEntry) => Ok(None),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    fn set(&self, value: Option<&str>) -> Result<(), String> {
+        let entry = Self::entry()?;
+        match value {
+            Some(password) => entry.set_password(password),
+            None => match entry.delete_credential() {
+                Err(keyring::v1::Error::NoEntry) => Ok(()),
+                result => result,
+            },
+        }
+        .map_err(|e| e.to_string())
+    }
+}
+
+/// Everything the backup page shows.
+#[derive(Serialize)]
+pub struct Status {
+    places: Vec<Place>,
+    found: Vec<Found>,
+    encrypt: bool,
+    last: BTreeMap<String, LastRun>,
+    undo: Option<Undo>,
+}
+
+pub struct Backups {
+    data_dir: PathBuf,
+    home: PathBuf,
+    secrets: Box<dyn SecretStore>,
+    /// One backup, import or settings change at a time.
+    busy: Mutex<()>,
+}
+
+impl Backups {
+    pub fn new(data_dir: PathBuf, home: PathBuf, secrets: Box<dyn SecretStore>) -> Self {
+        Self { data_dir, home, secrets, busy: Mutex::new(()) }
+    }
+
+    fn load(&self) -> Result<Config, BackupError> {
+        let (mut config, origin) = places::load_config(&self.data_dir, &self.home);
+        // The file that said whether backups have a password is gone, so ask the
+        // Keychain rather than quietly start writing readable ones.
+        config.encrypt = match origin {
+            Origin::Saved => return Ok(config),
+            Origin::New => matches!(self.secrets.get(), Ok(Some(_))),
+            Origin::Damaged => !matches!(self.secrets.get(), Ok(None)),
+        };
+        places::save_config(&self.data_dir, &config)?;
+        Ok(config)
+    }
+
+    fn describe(&self, config: Config) -> Status {
+        Status {
+            places: config.places,
+            found: places::find_known(&self.home),
+            encrypt: config.encrypt,
+            last: config.last,
+            undo: restore::undo_available(&self.data_dir),
+        }
+    }
+
+    pub fn status(&self) -> Result<Status, BackupError> {
+        Ok(self.describe(self.load()?))
+    }
+
+    pub fn set_places(&self, places: Vec<Place>) -> Result<Status, BackupError> {
+        let mut config = self.load()?;
+        config.places = places;
+        places::save_config(&self.data_dir, &config)?;
+        Ok(self.describe(config))
+    }
+
+    pub fn set_password(&self, password: Option<&str>) -> Result<Status, BackupError> {
+        if password == Some("") {
+            return Err(BackupError::Io { detail: "Enter a password.".into() });
+        }
+        let mut config = self.load()?;
+        let failed = |e| BackupError::Io { detail: format!("The Keychain could not be changed: {e}") };
+        self.secrets.set(password).map_err(failed)?;
+        config.encrypt = password.is_some();
+        places::save_config(&self.data_dir, &config)?;
+        Ok(self.describe(config))
+    }
+
+    /// Failures are in the status, place by place.
+    pub async fn back_up(&self, pool: &SqlitePool, trigger: Trigger) -> Result<Status, BackupError> {
+        let mut config = self.load()?;
+        let password = if config.encrypt { self.secrets.get().ok().flatten() } else { None };
+        let now = chrono::Local::now();
+        // An error is already recorded for every place.
+        let _ = places::run(pool, &self.data_dir, &mut config, password.as_deref(), trigger, now).await;
+        places::save_config(&self.data_dir, &config)?;
+        Ok(self.describe(config))
+    }
+}
+
+/// What went wrong before the page asked for anything, if something did.
+pub struct Startup(pub Result<(), String>);
+
+/// Creates the data folder and finishes a staged import. Runs in setup, so
+/// before the page can open the database.
+pub fn start(data_dir: &Path) -> Startup {
+    let folder = std::fs::create_dir_all(data_dir)
+        .map_err(|e| format!("The data folder {} could not be created: {e}", data_dir.display()));
+    Startup(folder.and_then(|()| {
+        restore::apply_pending(data_dir).map(|_| ()).map_err(|e| format!("Your import could not be finished: {e}"))
+    }))
+}
+
+/// The page calls this before opening the database, and does not open it on an
+/// error: that would create an empty one in the middle of an import.
+#[tauri::command]
+pub fn prepare_data_folder(startup: State<'_, Startup>) -> Result<(), String> {
+    startup.0.clone()
+}
+
+#[tauri::command]
+pub async fn backup_status(backups: State<'_, Backups>) -> Result<Status, BackupError> {
+    let _busy = backups.busy.lock().await;
+    backups.status()
+}
+
+#[tauri::command]
+pub async fn set_backup_places(backups: State<'_, Backups>, places: Vec<Place>) -> Result<Status, BackupError> {
+    let _busy = backups.busy.lock().await;
+    backups.set_places(places)
+}
+
+#[tauri::command]
+pub async fn set_backup_password(backups: State<'_, Backups>, password: Option<String>) -> Result<Status, BackupError> {
+    let _busy = backups.busy.lock().await;
+    backups.set_password(password.as_deref())
+}
+
+#[tauri::command]
+pub async fn back_up(
+    backups: State<'_, Backups>,
+    instances: State<'_, DbInstances>,
+    trigger: Trigger,
+) -> Result<Status, BackupError> {
+    let _busy = backups.busy.lock().await;
+    let pool = crate::db::open_pool(&instances).await.map_err(|detail| BackupError::Io { detail })?;
+    backups.back_up(&pool, trigger).await
+}
+
+#[tauri::command]
+pub async fn inspect_backup(path: PathBuf, password: Option<String>) -> Result<Manifest, BackupError> {
+    archive::inspect(&path, password.as_deref())
+}
+
+#[tauri::command]
+pub async fn import_backup(
+    app: AppHandle,
+    backups: State<'_, Backups>,
+    path: PathBuf,
+    password: Option<String>,
+) -> Result<(), BackupError> {
+    let _busy = backups.busy.lock().await;
+    let now = chrono::Utc::now().timestamp_millis();
+    restore::stage(&path, password.as_deref(), &backups.data_dir, now).await?;
+    app.request_restart();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn undo_import(app: AppHandle, backups: State<'_, Backups>) -> Result<(), BackupError> {
+    let _busy = backups.busy.lock().await;
+    restore::stage_undo(&backups.data_dir, chrono::Utc::now().timestamp_millis()).await?;
+    app.request_restart();
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "service_tests.rs"]
+mod tests;

@@ -10,7 +10,18 @@ const rethrow = (e: unknown): never => {
   throw e instanceof Error ? e : new Error(String(e))
 }
 
+const writeListeners = new Set<() => void>()
+
+/** Calls back after every successful write. Returns how to stop. */
+export function onDbWrite(listener: () => void): () => void {
+  writeListeners.add(listener)
+  return () => void writeListeners.delete(listener)
+}
+
 async function load(): Promise<Db> {
+  // Also finishes an import. If it fails, opening the database would create an
+  // empty one in the middle of it.
+  await invoke('prepare_data_folder')
   const sqlite = await Database.load(DB_URL)
   const [{ version }] = await sqlite.select<{ version: number | null }[]>(
     'SELECT max(version) AS version FROM _sqlx_migrations WHERE success = 1',
@@ -23,7 +34,11 @@ async function load(): Promise<Db> {
   return {
     select: (sql, params = []) =>
       sqlite.select<never[]>(sql, params.map((p) => (typeof p === 'boolean' ? Number(p) : p))).catch(rethrow),
-    batch: (statements) => invoke<BatchResult[]>('db_batch', { statements }).catch(rethrow),
+    batch: async (statements) => {
+      const results = await invoke<BatchResult[]>('db_batch', { statements }).catch(rethrow)
+      for (const listener of writeListeners) listener()
+      return results
+    },
   }
 }
 

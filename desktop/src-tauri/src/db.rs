@@ -68,19 +68,20 @@ pub async fn run_batch(pool: &SqlitePool, statements: Vec<Statement>) -> Result<
     Ok(results)
 }
 
+/// The pool the page opened through the SQL plugin.
+pub async fn open_pool(instances: &DbInstances) -> Result<SqlitePool, String> {
+    match instances.0.read().await.get(DB_URL) {
+        Some(DbPool::Sqlite(pool)) => Ok(pool.clone()),
+        _ => Err("database not open".into()),
+    }
+}
+
 #[tauri::command]
 pub async fn db_batch(
     instances: State<'_, DbInstances>,
     statements: Vec<Statement>,
 ) -> Result<Vec<BatchResult>, String> {
-    let pool = {
-        let open = instances.0.read().await;
-        let Some(DbPool::Sqlite(pool)) = open.get(DB_URL) else {
-            return Err("database not open".into());
-        };
-        pool.clone()
-    };
-    run_batch(&pool, statements).await
+    run_batch(&open_pool(&instances).await?, statements).await
 }
 
 #[cfg(test)]

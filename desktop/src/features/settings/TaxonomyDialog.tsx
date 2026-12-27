@@ -23,6 +23,7 @@ const startingDraft = (def: TaxonomyDef, row?: Row): Draft =>
 export function TaxonomyDialog({ def, row, onClose }: { def: TaxonomyDef; row?: Row; onClose: () => void }) {
   const { save } = useTaxonomy(def.key)
   const [draft, setDraft] = useState(() => startingDraft(def, row))
+  const [dirty, setDirty] = useState(false)
   const errors = save.data && !save.data.ok ? save.data.errors : {}
 
   const submit = async (e: SubmitEvent) => {
@@ -33,7 +34,7 @@ export function TaxonomyDialog({ def, row, onClose }: { def: TaxonomyDef; row?: 
   }
 
   return (
-    <Dialog title={`${row ? 'Edit' : 'Add'} ${def.singular}`} onClose={onClose}>
+    <Dialog title={`${row ? 'Edit' : 'Add'} ${def.singular}`} onClose={onClose} dirty={dirty}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         {def.fields.map((field) => (
           <FieldInput
@@ -41,7 +42,10 @@ export function TaxonomyDialog({ def, row, onClose }: { def: TaxonomyDef; row?: 
             field={field}
             value={draft[field.name]}
             error={errors[field.name]}
-            onChange={(value) => setDraft((d) => ({ ...d, [field.name]: value }))}
+            onChange={(value) => {
+              setDirty(true)
+              setDraft((d) => ({ ...d, [field.name]: value }))
+            }}
           />
         ))}
         {save.error && <ErrorNote what="This could not be saved." error={save.error} />}

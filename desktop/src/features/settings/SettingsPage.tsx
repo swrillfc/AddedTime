@@ -1,19 +1,22 @@
 import { NavLink, Navigate, useParams } from 'react-router'
 import { Page } from '@/app/Shell'
 import { TAXONOMIES, type TaxonomyKey } from '@/domain/taxonomies/definitions'
+import { BackupPage } from '@/features/backup/BackupPage'
 import { cn } from '@/lib/utils'
 import { TaxonomyTable } from './TaxonomyTable'
 
+const BACKUP = { key: 'backup', label: 'Backup & Import' }
+
 export function SettingsPage() {
   const { key = '' } = useParams()
-  if (!Object.hasOwn(TAXONOMIES, key)) return <Navigate to="/settings/leagues" replace />
-  const def = TAXONOMIES[key as TaxonomyKey]
+  const isList = Object.hasOwn(TAXONOMIES, key)
+  if (!isList && key !== BACKUP.key) return <Navigate to="/settings/leagues" replace />
 
   return (
     <Page title="Settings">
       <div className="flex gap-8">
-        <nav aria-label="Lists" className="flex w-44 shrink-0 flex-col gap-0.5">
-          {Object.values(TAXONOMIES).map((t) => (
+        <nav aria-label="Settings" className="flex w-44 shrink-0 flex-col gap-0.5">
+          {[BACKUP, ...Object.values(TAXONOMIES)].map((t) => (
             <NavLink
               key={t.key}
               to={`/settings/${t.key}`}
@@ -31,7 +34,7 @@ export function SettingsPage() {
         </nav>
         <div className="min-w-0 flex-1">
           {/* Keyed, so an open dialog or filter never carries over to another list. */}
-          <TaxonomyTable key={def.key} def={def} />
+          {isList ? <TaxonomyTable key={key} def={TAXONOMIES[key as TaxonomyKey]} /> : <BackupPage />}
         </div>
       </div>
     </Page>

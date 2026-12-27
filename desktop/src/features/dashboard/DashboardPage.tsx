@@ -5,16 +5,18 @@ import { useFilter } from '@/app/filterStore'
 import { Page } from '@/app/Shell'
 import { CardMark } from '@/components/CardMark'
 import { ErrorNote } from '@/components/ui/error-note'
+import { earned } from '@/db/finances'
 import type { MatchListItem } from '@/db/matches'
 import { type Summary, summarise, type Tally } from '@/domain/dashboard'
-import { isFiltering } from '@/domain/filters'
+import { isFiltering, matchWhere } from '@/domain/filters'
 import { formatDate, formatTime } from '@/domain/time'
 import { brief, type Weather } from '@/domain/weather'
 import { AddMatch, FirstMatch } from '@/features/matches/MatchListPage'
 import { useMatches } from '@/features/matches/useMatches'
 import { Renewals } from '@/features/registrations/Renewals'
 import { useForecasts } from '@/features/weather/useWeather'
-import { count } from '@/lib/format'
+import { useMoney } from '@/features/finances/useFinances'
+import { count, formatCents } from '@/lib/format'
 
 export function DashboardPage() {
   const matches = useMatches()
@@ -65,6 +67,7 @@ function Overview({ summary }: { summary: Summary }) {
               <h2 className="text-2xl font-semibold">{count(worked, 'match', 'matches')} worked</h2>
               <CardRate card="yellow" total={yellows} worked={worked} />
               <CardRate card="red" total={reds} worked={worked} />
+              <Earned />
             </div>
           </div>
           <Part title="By role">
@@ -131,6 +134,19 @@ function Forecast({ weather }: { weather?: Weather }) {
     <p className="col-start-3 text-sm text-muted-foreground">
       <span>{brief(weather)}</span>
       {weather.storms && <span className="text-caution"> Thunderstorms possible</span>}
+    </p>
+  )
+}
+
+/** From the fees of the matches on this page. */
+function Earned() {
+  const filter = useFilter((s) => s.filter)
+  const { data } = useMoney(['earned', JSON.stringify(filter)], (db) => earned(db, matchWhere(filter)))
+  if (!data || !(data.paid + data.owed)) return null
+  return (
+    <p className="flex gap-x-4 tabular-nums">
+      <span>{formatCents(data.paid)} received</span>
+      {data.owed > 0 && <span className="text-muted-foreground">{formatCents(data.owed)} waiting</span>}
     </p>
   )
 }

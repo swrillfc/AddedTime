@@ -8,6 +8,7 @@ import { ErrorNote } from '@/components/ui/error-note'
 import { Input } from '@/components/ui/input'
 import { saveRequirement } from '@/db/registrations'
 import { emptyRequirement, type Requirement, type RequirementDraft } from '@/domain/registrations'
+import { Files } from '@/features/finances/Files'
 import { Checks } from './Checks'
 import { useRegistrations } from './useRegistrations'
 
@@ -69,6 +70,7 @@ export function RequirementDialog({ requirement, onClose }: { requirement?: Requ
         />
         {input('Website', 'website')}
         {input('Notes', 'notes')}
+        {requirement && <Files owner={{ requirement: requirement.id }} title="Certificates" />}
         {save.error && <ErrorNote what="This could not be saved." error={save.error} />}
         <div className="mt-2 flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>

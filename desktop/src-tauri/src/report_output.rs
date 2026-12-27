@@ -80,6 +80,17 @@ pub async fn save_report_pdf(app: AppHandle, file_name: String, bytes: Vec<u8>) 
     Ok(true)
 }
 
+/// Asks where to save a table. False if the dialog was closed.
+#[tauri::command]
+pub async fn save_csv(app: AppHandle, file_name: String, text: String) -> Result<bool, String> {
+    let dialog = app.dialog().file().set_file_name(&file_name).add_filter("CSV", &["csv"]);
+    let Some(chosen) = dialog.blocking_save_file() else { return Ok(false) };
+    let path = chosen.into_path().map_err(|e| e.to_string())?;
+    // The mark at the start tells Excel the text is UTF-8.
+    fs::write(path, format!("\u{feff}{text}")).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
 /// Opens a draft in the mail app with the PDF attached.
 #[tauri::command]
 pub async fn draft_report_email(

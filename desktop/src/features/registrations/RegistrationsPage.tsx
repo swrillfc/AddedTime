@@ -1,16 +1,20 @@
 import { invoke } from '@tauri-apps/api/core'
-import { type ReactNode, useState } from 'react'
+import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useDb } from '@/app/DbGate'
 import { Page } from '@/app/Shell'
 import { useWrite } from '@/app/useWrite'
-import { DeleteOrArchive } from '@/components/form/DeleteOrArchive'
+import { Delete } from '@/components/form/Delete'
+import { Action, Actions, Table } from '@/components/Table'
 import { Button } from '@/components/ui/button'
 import { ErrorNote } from '@/components/ui/error-note'
 import { Switch } from '@/components/ui/switch'
 import { deleteRegistration, deleteRequirement, setRegistrationArchived } from '@/db/registrations'
 import { dueIn, type Registration, type Requirement, today } from '@/domain/registrations'
 import { formatDate } from '@/domain/time'
+import { emptyExpense } from '@/domain/finances'
+import { RegistrationFeeDialog } from '@/features/finances/dialogs'
+import { deleteFiles } from '@/features/finances/Files'
 import { count } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { RegistrationDialog } from './RegistrationDialog'
@@ -20,7 +24,7 @@ import { useRegistrations, useRequirements } from './useRegistrations'
 
 type Open =
   | { kind: 'add' | 'add requirement' }
-  | { kind: 'edit' | 'renew' | 'delete'; registration: Registration }
+  | { kind: 'edit' | 'renew' | 'delete' | 'fee'; registration: Registration }
   | { kind: 'edit requirement' | 'delete requirement'; requirement: Requirement }
   | null
 
@@ -42,7 +46,14 @@ export function RegistrationsPage() {
   const error = registrations.error ?? requirements.error
 
   const website = (item: { name: string; website: string | null }) =>
-    item.website && <Action name="Website" of={item.name} label={`Website of ${item.name}`} onClick={() => visit.mutate(item.website!)} />
+    item.website && (
+      <Action
+        name="Website"
+        of={item.name}
+        label={`Website of ${item.name}`}
+        onClick={() => visit.mutate(item.website!)}
+      />
+    )
 
   return (
     <Page title="Registrations" action={<Button onClick={() => setOpen({ kind: 'add' })}>Add registration</Button>}>
@@ -51,7 +62,8 @@ export function RegistrationsPage() {
       {visit.error && <ErrorNote what="The website could not be opened." error={visit.error} />}
       {registrations.data?.length === 0 && (
         <p className="mb-10 max-w-prose text-muted-foreground">
-          Add each association you register with and when it expires. The dashboard then reminds you from 60 days before.
+          Add each association you register with and when it expires. The dashboard then reminds you from 60 days
+          before.
         </p>
       )}
       {all.some((r) => r.archived) && (
@@ -70,6 +82,14 @@ export function RegistrationsPage() {
               <Expires item={r} quiet={!!r.archived} />
               <Actions>
                 {website(r)}
+                {r.fee_cents !== null && r.fee_cents > 0 && (
+                  <Action
+                    name="Record fee"
+                    of={r.name}
+                    label={`Record fee of ${r.name}`}
+                    onClick={() => setOpen({ kind: 'fee', registration: r })}
+                  />
+                )}
                 {!r.archived && (
                   <Action name="Renew" of={r.name} onClick={() => setOpen({ kind: 'renew', registration: r })} />
                 )}
@@ -111,8 +131,16 @@ export function RegistrationsPage() {
                 <Expires item={q} />
                 <Actions>
                   {website(q)}
-                  <Action name="Edit" of={q.name} onClick={() => setOpen({ kind: 'edit requirement', requirement: q })} />
-                  <Action name="Delete" of={q.name} onClick={() => setOpen({ kind: 'delete requirement', requirement: q })} />
+                  <Action
+                    name="Edit"
+                    of={q.name}
+                    onClick={() => setOpen({ kind: 'edit requirement', requirement: q })}
+                  />
+                  <Action
+                    name="Delete"
+                    of={q.name}
+                    onClick={() => setOpen({ kind: 'delete requirement', requirement: q })}
+                  />
                 </Actions>
               </tr>
             ))}
@@ -124,36 +152,29 @@ export function RegistrationsPage() {
       {open?.kind === 'edit' && <RegistrationDialog registration={open.registration} onClose={close} />}
       {open?.kind === 'renew' && <RegistrationDialog registration={open.registration} renew onClose={close} />}
       {open?.kind === 'delete' && (
-        <Delete name={open.registration.name} remove={() => deleteRegistration(db, open.registration.id)} onClose={close} />
+        <Delete
+          name={open.registration.name}
+          remove={async () => deleteFiles(await deleteRegistration(db, open.registration.id))}
+          onClose={close}
+        />
+      )}
+      {open?.kind === 'fee' && (
+        <RegistrationFeeDialog
+          registration={open.registration}
+          start={emptyExpense(today(), { amount: (open.registration.fee_cents! / 100).toFixed(2) })}
+          onClose={close}
+        />
       )}
       {open?.kind === 'add requirement' && <RequirementDialog onClose={close} />}
       {open?.kind === 'edit requirement' && <RequirementDialog requirement={open.requirement} onClose={close} />}
       {open?.kind === 'delete requirement' && (
-        <Delete name={open.requirement.name} remove={() => deleteRequirement(db, open.requirement.id)} onClose={close} />
+        <Delete
+          name={open.requirement.name}
+          remove={async () => deleteFiles(await deleteRequirement(db, open.requirement.id))}
+          onClose={close}
+        />
       )}
     </Page>
-  )
-}
-
-function Table({ heads, children }: { heads: string[]; children: ReactNode }) {
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left">
-        <thead className="text-sm text-muted-foreground">
-          <tr className="border-b">
-            {heads.map((h) => (
-              <th key={h} className="py-2 pr-6 font-medium whitespace-nowrap">
-                {h}
-              </th>
-            ))}
-            <th className="sticky right-0 bg-background py-2">
-              <span className="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
   )
 }
 
@@ -172,38 +193,10 @@ function Expires({
         {due && <DueWords due={due} />}
       </div>
       {!quiet && item.matchesAfter > 0 && (
-        <p className="text-sm text-caution">{count(item.matchesAfter, 'scheduled match', 'scheduled matches')} after this</p>
+        <p className="text-sm text-caution">
+          {count(item.matchesAfter, 'scheduled match', 'scheduled matches')} after this
+        </p>
       )}
     </td>
-  )
-}
-
-const Actions = ({ children }: { children: ReactNode }) => (
-  <td className="sticky right-0 bg-background py-1.5 pl-3 text-right whitespace-nowrap">{children}</td>
-)
-
-function Action(props: { name: string; of: string; label?: string; disabled?: boolean; onClick: () => void }) {
-  const { name, of, label = `${name} ${of}`, disabled, onClick } = props
-  return (
-    <Button size="sm" variant="ghost" aria-label={label} disabled={disabled} onClick={onClick}>
-      {name}
-    </Button>
-  )
-}
-
-function Delete({ name, remove, onClose }: { name: string; remove: () => Promise<void>; onClose: () => void }) {
-  const write = useWrite(remove)
-  return (
-    <DeleteOrArchive
-      name={name}
-      usedBy={0}
-      users={['record', 'records']}
-      archived={false}
-      busy={write.isPending}
-      error={write.error}
-      onDelete={() => write.mutate(undefined, { onSuccess: onClose })}
-      onArchive={() => {}}
-      onClose={onClose}
-    />
   )
 }

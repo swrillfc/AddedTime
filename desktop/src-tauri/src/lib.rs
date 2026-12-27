@@ -1,5 +1,6 @@
 mod backup;
 mod db;
+mod receipts;
 mod report_output;
 mod updates;
 mod website;
@@ -33,6 +34,10 @@ pub fn run() {
             report_output::open_report_pdf,
             report_output::save_report_pdf,
             report_output::draft_report_email,
+            report_output::save_csv,
+            receipts::add_receipt,
+            receipts::open_receipt,
+            receipts::delete_receipts,
             updates::about_app,
             updates::check_for_update,
             updates::install_update,

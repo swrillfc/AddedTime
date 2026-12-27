@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { removeTerm, renewRegistration, saveRegistration } from '@/db/registrations'
 import { emptyRegistration, nextTerm, type Registration, type RegistrationDraft, toDraft } from '@/domain/registrations'
 import { formatDate } from '@/domain/time'
+import { Files } from '@/features/finances/Files'
 import { useTaxonomy } from '@/features/settings/useTaxonomy'
 import { formatCents } from '@/lib/format'
 import { Checks } from './Checks'
@@ -90,6 +91,7 @@ export function RegistrationDialog({
               onChange={(leagueIds) => change({ leagueIds })}
             />
             {input('Notes', 'notes')}
+            {id !== undefined && <Files owner={{ registration: id }} title="Certificates and cards" />}
             {id !== undefined && <Earlier id={id} />}
           </>
         )}

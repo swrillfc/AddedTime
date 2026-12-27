@@ -11,6 +11,7 @@ import {
   validateRegistration,
   validateRequirement,
 } from '@/domain/registrations'
+import { filesOf } from './finances'
 import type { Db, Param, Statement } from './types'
 
 const COLUMNS = [
@@ -82,8 +83,17 @@ const run = async (db: Db, sql: string, params: Param[]) => void (await db.batch
 export const removeTerm = (db: Db, id: number) => run(db, 'DELETE FROM registration_terms WHERE id = ?', [id])
 export const setRegistrationArchived = (db: Db, id: number, archived: boolean) =>
   run(db, 'UPDATE registrations SET archived = ? WHERE id = ?', [archived, id])
-export const deleteRegistration = (db: Db, id: number) => run(db, 'DELETE FROM registrations WHERE id = ?', [id])
-export const deleteRequirement = (db: Db, id: number) => run(db, 'DELETE FROM requirements WHERE id = ?', [id])
+/** Both give the files that went with it. */
+export async function deleteRegistration(db: Db, id: number): Promise<string[]> {
+  const files = await filesOf(db, { registration: id })
+  await run(db, 'DELETE FROM registrations WHERE id = ?', [id])
+  return files.map((f) => f.relPath)
+}
+export async function deleteRequirement(db: Db, id: number): Promise<string[]> {
+  const files = await filesOf(db, { requirement: id })
+  await run(db, 'DELETE FROM requirements WHERE id = ?', [id])
+  return files.map((f) => f.relPath)
+}
 
 export async function listRequirements(db: Db): Promise<Requirement[]> {
   const rows = await db.select<Omit<Requirement, 'registrationIds'>>(

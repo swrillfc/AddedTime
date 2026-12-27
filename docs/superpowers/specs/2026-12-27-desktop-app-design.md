@@ -106,7 +106,7 @@ keyring = "4"          # feature flags for the macOS Keychain to be confirmed at
 }
 ```
 
-Files outside the app folder become readable only when picked in a dialog or dropped on the window. In `tauri.conf.json`: `plugins.sql.preload` lists `sqlite:addedtime.db`, and `app.security.assetProtocol` is enabled for `$APPDATA/receipts/**/*` so receipts can be previewed.
+Files outside the app folder become readable only when picked in a dialog or dropped on the window. In `tauri.conf.json`: `plugins.sql.preload` lists `sqlite:addedtime.db`, and nothing else. Receipts are not shown inside the app: Rust picks, copies, opens and deletes them, and the page can only name a copy in `receipts/`.
 
 ## 2. Database
 
@@ -214,14 +214,18 @@ One file per backup, holding a consistent copy of the database, a CSV of each ta
 ## Decided after phase 2B
 
 - **Updates:** signed releases on GitHub, described in `desktop/README.md`. The app backs up before it installs one.
-- **Mapbox:** for both the pitch corners (heatmaps) and mileage. The owner's own key goes in the Keychain. Terms on storing results are still to be checked.
+- **Mapbox:** for the pitch corners (heatmaps) only. The owner's own key goes in the Keychain. It was also planned for mileage, but its Product Terms (October 20, 2026, section 2.10.1) do not allow storing any result of a Navigation API, and a mileage log has to be stored. Round trips are typed in once per venue. The heatmap phase must check the same document first, section 2.8 on caching maps in particular.
 - **New fields:** a notice when a field used by a match has no GPS reference points, linking to where they are set. (`pitch_calibrations` holds the four corners.)
 
-- **Registrations:** one entry per association, with its own dates, and requirements (such as a background check) that can count towards several. The dashboard lists what is due within 60 days, and a match warns when the registration its league needs will have expired. Renewing keeps the old period as history. Dates are typed in, and reminders stay inside the app. Attaching a certificate and recording the fee as an expense come with the finances phase, which builds both.
+- **Registrations:** one entry per association, with its own dates, and requirements (such as a background check) that can count towards several. The dashboard lists what is due within 60 days, and a match warns when the registration its league needs will have expired. Renewing keeps the old period as history. Dates are typed in, and reminders stay inside the app. A certificate can be attached to either, and the fee recorded as an expense.
 
 - **Weather:** conditions logged for played matches, a forecast for coming ones. From Open-Meteo, whose free service allows this personal, ad-free use. A venue's location comes from the US Census address finder, or is pasted from Apple Maps, whose terms limit saving what a search returns. Looked-up weather goes into the report only when asked to.
+- **Finances:** a fee starts from the most specific pay rate, the assigner and the league's payment delay. A part payment stays on its own date when the rest arrives, since the two may fall in different tax years. A date after the last mileage rate uses that rate, with a notice; only a date before the first one has none. An expense keeps the deductible share its category had when it was chosen.
+- **Commuting:** IRS Publication 463 treats drives from home to a temporary place of work in your own metropolitan area as commuting, unless you have a regular place of work in the same trade. So one switch leaves all drives out of the estimate, and each drive has its own.
+- **Schedule C:** on the 2026 form, other expenses are line 27b.
+
 - **Insights:** calculated in the app first, then questions answered by Apple's on-device model. No outside AI for now.
-- **Order:** registrations, venue locations with weather, finances with Mapbox mileage, insights.
+- **Order:** registrations, venue locations with weather, finances, insights.
 
 ## Build order
 

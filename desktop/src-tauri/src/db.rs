@@ -11,6 +11,7 @@ const INIT_SQL: &str = include_str!("../migrations/0001_init.sql");
 const REPORT_VERSIONS_SQL: &str = include_str!("../migrations/0002_report_versions.sql");
 const REGISTRATIONS_SQL: &str = include_str!("../migrations/0003_registrations.sql");
 const MATCH_WEATHER_SQL: &str = include_str!("../migrations/0004_match_weather.sql");
+const FINANCES_SQL: &str = include_str!("../migrations/0005_finances.sql");
 
 /// Applied migrations are checksummed: never edit one that has shipped, add the next.
 /// Never drop or rebuild a table in one: foreign keys are on, so its children would be deleted.
@@ -20,6 +21,7 @@ pub fn migrations() -> Vec<Migration> {
         Migration { version: 2, description: "report versions", sql: REPORT_VERSIONS_SQL, kind: MigrationKind::Up },
         Migration { version: 3, description: "registrations", sql: REGISTRATIONS_SQL, kind: MigrationKind::Up },
         Migration { version: 4, description: "match weather", sql: MATCH_WEATHER_SQL, kind: MigrationKind::Up },
+        Migration { version: 5, description: "finances", sql: FINANCES_SQL, kind: MigrationKind::Up },
     ]
 }
 
@@ -178,7 +180,7 @@ mod tests {
                 .await
                 .unwrap();
         assert_eq!((league.as_str(), email), ("Piedmont", None));
-        assert_eq!(list.last().unwrap().version, 4);
+        assert_eq!(list.last().unwrap().version, 5);
     }
 
     fn st(sql: &str, params: Value) -> Statement {

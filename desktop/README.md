@@ -79,6 +79,22 @@ Add each association you register with, when it expires, and the leagues you nee
 
 The app does not know any association's own deadlines: it works from the dates you enter.
 
+Edit a registration or requirement to attach its certificate. **Record fee** turns a registration's fee into an expense.
+
+## Finances
+
+1. Add what each league pays under Finances, Pay rates. Give each venue its round trip in miles under Settings, Venues.
+2. After your matches, Fees lists those without a fee and Drives those without a drive. Each has one button to add them all. Two matches at one venue on one day are one drive.
+3. When a deposit arrives, tick the fees it covers and mark them paid. Income counts in the year it was paid.
+4. Add expenses, then edit one to attach its receipt. Receipts are copied into the app's folder and are part of every backup.
+5. Taxes shows profit by Schedule C line and what to set aside for each payment period. **Save for a spreadsheet** writes every row behind it to a CSV file.
+
+The estimate is for planning, not tax advice. Each year needs a few things from you:
+
+- The new IRS mileage rate, under Drives, once it is announced. Until then the last rate is used and the app says so. A change in the middle of a year is a second rate with its own start date.
+- The Social Security wage base, under Taxes, Change. 2026 and 2027 are filled in.
+- An answer from a tax preparer on whether your drives count. The IRS treats many drives between home and work as commuting. Deduct drives, under Taxes, leaves them out of the estimate and keeps the log.
+
 ## Appearance
 
 Under Settings, Appearance: Dark (to begin with), Light, or Auto, which follows the Mac.

@@ -1,6 +1,7 @@
 //! Backup files: making them, keeping copies in several places, and importing them.
 
 pub mod archive;
+pub mod places;
 #[cfg(test)]
 mod testing;
 

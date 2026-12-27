@@ -211,6 +211,17 @@ Each user registers their own API app with callback domain `localhost`. The app 
 
 One file per backup, holding a consistent copy of the database, a CSV of each table, receipts and workout files, with an optional password. Saved automatically and on demand to this Mac, iCloud Drive, Google Drive or any folder, as ordinary files that Apple or Google syncs. There is no account and no server, and the live database never leaves the Mac. Import replaces everything after setting the current data aside, and can be undone. Details: `docs/superpowers/plans/2026-12-27-phase-2a-backup-import.md`.
 
+## Decided after phase 2B
+
+- **Updates:** signed releases on GitHub, described in `desktop/README.md`. The app backs up before it installs one.
+- **Mapbox:** for both the pitch corners (heatmaps) and mileage. The owner's own key goes in the Keychain. Terms on storing results are still to be checked.
+- **New fields:** a notice when a field used by a match has no GPS reference points, linking to where they are set. (`pitch_calibrations` holds the four corners.)
+
+### Proposed, waiting for the owner's yes
+
+- **Weather:** conditions logged for played matches, a forecast for coming ones. Needs a location for the venue.
+- **Insights:** calculated in the app, with optional questions to an AI on top.
+
 ## Build order
 
 1. Scaffold and SQLite

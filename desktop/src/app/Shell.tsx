@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { useAutoBackup, useBackupStatus } from '@/backup/useBackup'
+import { useLogWeather } from '@/features/weather/useWeather'
 import { cn } from '@/lib/utils'
 import { useNewVersion } from '@/updates/useUpdates'
 import { NAV } from './nav'
 
 export function Shell() {
+  useLogWeather()
   useAutoBackup()
   return (
     <div className="flex h-full">

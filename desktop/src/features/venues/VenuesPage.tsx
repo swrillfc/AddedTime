@@ -56,7 +56,10 @@ export function VenuesPage() {
                 <tr key={v.id} className={cn('border-b', v.archived && 'text-muted-foreground')}>
                   <td className="max-w-72 py-2 pr-6 break-words">{v.name}</td>
                   <td className="max-w-72 py-2 pr-6 break-words">{v.fields.map((f) => f.name).join(', ')}</td>
-                  <td className="max-w-72 py-2 pr-6 break-words">{v.address}</td>
+                  <td className="max-w-72 py-2 pr-6 break-words">
+                    {v.address}
+                    {v.lat === null && <p className="text-sm text-muted-foreground">No location yet</p>}
+                  </td>
                   <td className="py-2 pr-6 whitespace-nowrap tabular-nums">
                     {v.round_trip_miles !== null && `${v.round_trip_miles} mi`}
                   </td>

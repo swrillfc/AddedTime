@@ -9,9 +9,11 @@ import type { MatchListItem } from '@/db/matches'
 import { type Summary, summarise, type Tally } from '@/domain/dashboard'
 import { isFiltering } from '@/domain/filters'
 import { formatDate, formatTime } from '@/domain/time'
+import { brief, type Weather } from '@/domain/weather'
 import { AddMatch, FirstMatch } from '@/features/matches/MatchListPage'
 import { useMatches } from '@/features/matches/useMatches'
 import { Renewals } from '@/features/registrations/Renewals'
+import { useForecasts } from '@/features/weather/useWeather'
 import { count } from '@/lib/format'
 
 export function DashboardPage() {
@@ -32,12 +34,13 @@ export function DashboardPage() {
 }
 
 function Overview({ summary }: { summary: Summary }) {
+  const { data: forecasts } = useForecasts()
   const filtering = useFilter((s) => isFiltering(s.filter))
   const { upcoming, needsResult, toReport, worked, byRole, byLeague, yellows, reds } = summary
   return (
     <div className="grid grid-cols-1 gap-x-12 gap-y-10 lg:grid-cols-2">
       <Part title="Next assignments">
-        {upcoming.length ? <Matches matches={upcoming} /> : (
+        {upcoming.length ? <Matches matches={upcoming} forecasts={forecasts} /> : (
           <Nothing>{filtering ? 'Nothing scheduled that fits these filters.' : 'Nothing scheduled.'}</Nothing>
         )}
       </Part>
@@ -90,7 +93,15 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 
 const Nothing = ({ children }: { children: string }) => <p className="text-muted-foreground">{children}</p>
 
-function Matches({ matches, to = '' }: { matches: MatchListItem[]; to?: string }) {
+function Matches({
+  matches,
+  to = '',
+  forecasts,
+}: {
+  matches: MatchListItem[]
+  to?: string
+  forecasts?: Map<number, Weather>
+}) {
   const more = matches.length - 5
   return (
     <>
@@ -105,11 +116,22 @@ function Matches({ matches, to = '' }: { matches: MatchListItem[]; to?: string }
               {m.home} vs. {m.away}
             </Link>
             <span className="text-muted-foreground">{m.role}</span>
+            <Forecast weather={forecasts?.get(m.id)} />
           </li>
         ))}
       </ul>
       {more > 0 && <p className="mt-2 text-muted-foreground">And {more.toLocaleString('en-US')} more.</p>}
     </>
+  )
+}
+
+function Forecast({ weather }: { weather?: Weather }) {
+  if (!weather) return null
+  return (
+    <p className="col-start-3 text-sm text-muted-foreground">
+      <span>{brief(weather)}</span>
+      {weather.storms && <span className="text-caution"> Thunderstorms possible</span>}
+    </p>
   )
 }
 

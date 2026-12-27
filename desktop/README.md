@@ -79,6 +79,14 @@ Add each association you register with, when it expires, and the leagues you nee
 
 The app does not know any association's own deadlines: it works from the dates you enter.
 
+## Weather
+
+A match shows its forecast from 15 days before kickoff. Afterwards, the app looks up what the weather was and saves it with the match. **Fill in weather and temperature** copies it into the match, and so into the report: nothing is filled in without you. It is an estimate for the area, not a reading at the field.
+
+This needs a kickoff time and a venue with a location. Under Settings, Venues, use **Find from address** (US street addresses), or **Look up in Apple Maps** for a park, then paste the place's link or coordinates.
+
+To do this the app sends [Open-Meteo](https://open-meteo.com/) the match date and the venue's position, rounded to about half a mile, and sends the US Census Bureau an address when you ask it to find one. Nothing else about a match leaves the Mac. Open-Meteo is free for non-commercial use and its data is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## Backups
 
 Settings, Backup & Import. Choose one or more places:

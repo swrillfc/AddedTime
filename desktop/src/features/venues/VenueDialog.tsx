@@ -1,3 +1,5 @@
+import { useMutation } from '@tanstack/react-query'
+import { invoke } from '@tauri-apps/api/core'
 import { type SubmitEvent, useState } from 'react'
 import { useDb } from '@/app/DbGate'
 import { useWrite } from '@/app/useWrite'
@@ -10,10 +12,13 @@ import { Input, Select } from '@/components/ui/input'
 import { saveVenue } from '@/db/venues'
 import { SURFACES, type Surface } from '@/domain/matches/values'
 import type { FieldRow, Venue, VenueDraft } from '@/domain/venues'
+import { addressUrl, formatLocation, foundAddress } from '@/domain/weather'
+import { fetchJson } from '@/features/weather/useWeather'
 
 const startingDraft = (venue?: Venue): VenueDraft => ({
   name: venue?.name ?? '',
   address: venue?.address ?? '',
+  location: venue?.lat != null && venue.lng != null ? formatLocation({ lat: venue.lat, lng: venue.lng }) : '',
   roundTripMiles: String(venue?.round_trip_miles ?? ''),
   notes: venue?.notes ?? '',
   fields: venue?.fields ?? [{ name: 'Main', surface: 'grass' }],
@@ -42,6 +47,19 @@ export function VenueDialog({
   const changeField = (i: number, part: Partial<FieldRow>) =>
     change({ fields: draft.fields.map((f, j) => (j === i ? { ...f, ...part } : f)) })
 
+  const find = useMutation({
+    mutationFn: async (address: string) => foundAddress(await fetchJson(addressUrl(address))),
+    onSuccess: (found) => found && change({ location: formatLocation(found.place) }),
+  })
+
+  const search = [draft.name, draft.address].map((t) => t.trim()).filter(Boolean).join(', ')
+  const maps = useMutation({
+    mutationFn: (search: string) =>
+      invoke('open_in_maps', { search }).catch((e) => {
+        throw new Error(String(e))
+      }),
+  })
+
   const submit = async (e: SubmitEvent) => {
     e.preventDefault()
     if (save.isPending) return
@@ -51,7 +69,7 @@ export function VenueDialog({
     onClose()
   }
 
-  const text = (label: string, key: 'name' | 'address' | 'roundTripMiles' | 'notes') => (
+  const text = (label: string, key: 'name' | 'address' | 'location' | 'roundTripMiles' | 'notes') => (
     <Field label={label} error={errors[key]} required={key === 'name'}>
       {(a11y) => (
         <Input
@@ -70,6 +88,36 @@ export function VenueDialog({
       <form ref={form} onSubmit={submit} noValidate className="flex flex-col gap-4">
         {text('Name', 'name')}
         {text('Address', 'address')}
+        <div className="flex flex-col items-start gap-2">
+          <div className="w-full">{text('Location (latitude, longitude)', 'location')}</div>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!draft.address.trim() || find.isPending}
+              onClick={() => {
+                maps.reset()
+                find.mutate(draft.address)
+              }}
+            >
+              Find from address
+            </Button>
+            <Button variant="outline" size="sm" disabled={!search} onClick={() => {
+                find.reset()
+                maps.mutate(search)
+              }}>
+              Look up in Apple Maps
+            </Button>
+          </div>
+          <p role="status" className="text-sm text-muted-foreground">
+            {find.data && `Found ${find.data.address}.`}
+            {find.data === null &&
+              'This address was not found. It needs a street and town. For a park, use Apple Maps.'}
+            {maps.isSuccess && 'In Maps, choose the place, copy its link or coordinates, and paste it above.'}
+            {maps.error && `Apple Maps could not be opened. ${maps.error.message}`}
+            {find.error && `The address could not be looked up. ${find.error.message}`}
+          </p>
+        </div>
         {text('Round trip from home (miles)', 'roundTripMiles')}
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1.5">Fields</legend>

@@ -6,6 +6,7 @@ import { deleteVenue, listVenues, saveVenue } from './venues'
 const draft = (over: Partial<VenueDraft> = {}): VenueDraft => ({
   name: 'Example Park',
   address: '',
+  location: '',
   roundTripMiles: '42.5',
   notes: '',
   fields: [

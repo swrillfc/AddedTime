@@ -5,7 +5,7 @@ import type { Db, Statement } from './types'
 
 export async function listVenues(db: Db, { includeArchived = false } = {}): Promise<Venue[]> {
   const venues = await db.select<Omit<Venue, 'fields'>>(
-    `SELECT id, name, address, round_trip_miles, notes, archived FROM venues
+    `SELECT id, name, address, lat, lng, round_trip_miles, notes, archived FROM venues
      ${includeArchived ? '' : 'WHERE archived = 0'} ORDER BY name COLLATE NOCASE`,
   )
   const fields = await db.select<Required<FieldRow> & { venue_id: number }>(
@@ -21,8 +21,8 @@ export async function saveVenue(db: Db, draft: VenueDraft, id?: number): Promise
   const all = await listVenues(db, { includeArchived: true })
   const result = validateVenue(draft, all, id)
   if (!result.ok) return result
-  const { name, address, roundTripMiles, notes, fields } = result.values
-  const params = [name, address, roundTripMiles, notes]
+  const { name, address, place, roundTripMiles, notes, fields } = result.values
+  const params = [name, address, place?.lat ?? null, place?.lng ?? null, roundTripMiles, notes]
 
   const addField = (field: FieldRow, venue: number | { $ref: number }): Statement => ({
     sql: 'INSERT INTO fields (venue_id, name, surface) VALUES (?, ?, ?)',
@@ -31,7 +31,7 @@ export async function saveVenue(db: Db, draft: VenueDraft, id?: number): Promise
 
   if (id === undefined) {
     await db.batch([
-      { sql: 'INSERT INTO venues (name, address, round_trip_miles, notes) VALUES (?, ?, ?, ?)', params },
+      { sql: 'INSERT INTO venues (name, address, lat, lng, round_trip_miles, notes) VALUES (?, ?, ?, ?, ?, ?)', params },
       ...fields.map((f) => addField(f, { $ref: 0 })),
     ])
     return result
@@ -49,7 +49,7 @@ export async function saveVenue(db: Db, draft: VenueDraft, id?: number): Promise
   }
   const kept = fields.filter((f) => f.id !== undefined)
   await db.batch([
-    { sql: 'UPDATE venues SET name = ?, address = ?, round_trip_miles = ?, notes = ? WHERE id = ?', params: [...params, id] },
+    { sql: 'UPDATE venues SET name = ?, address = ?, lat = ?, lng = ?, round_trip_miles = ?, notes = ? WHERE id = ?', params: [...params, id] },
     ...removed.map((f) => ({ sql: 'DELETE FROM fields WHERE id = ?', params: [f.id] })),
     // Out of the way first, so two fields can trade names.
     { sql: "UPDATE fields SET name = '~' || id WHERE venue_id = ?", params: [id] },

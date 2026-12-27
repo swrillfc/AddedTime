@@ -219,7 +219,7 @@ One file per backup, holding a consistent copy of the database, a CSV of each ta
 
 - **Registrations:** one entry per association, with its own dates, and requirements (such as a background check) that can count towards several. The dashboard lists what is due within 60 days, and a match warns when the registration its league needs will have expired. Renewing keeps the old period as history. Dates are typed in, and reminders stay inside the app. Attaching a certificate and recording the fee as an expense come with the finances phase, which builds both.
 
-- **Weather:** conditions logged for played matches, a forecast for coming ones. Needs a location for the venue. The weather service's terms are still to be checked.
+- **Weather:** conditions logged for played matches, a forecast for coming ones. From Open-Meteo, whose free service allows this personal, ad-free use. A venue's location comes from the US Census address finder, or is pasted from Apple Maps, whose terms limit saving what a search returns. Looked-up weather goes into the report only when asked to.
 - **Insights:** calculated in the app first, then questions answered by Apple's on-device model. No outside AI for now.
 - **Order:** registrations, venue locations with weather, finances with Mapbox mileage, insights.
 

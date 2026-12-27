@@ -11,6 +11,7 @@ import { ErrorNote } from '@/components/ui/error-note'
 import { deleteMatch, saveMatch } from '@/db/matches'
 import { type MatchDraft, matchWarnings, validateMatch } from '@/domain/matches/match'
 import { ReportPanel } from '@/features/reports/ReportPanel'
+import { MatchWeather } from '@/features/weather/MatchWeather'
 import { count } from '@/lib/format'
 import { EventsPanel } from './EventsPanel'
 import { MatchForm } from './MatchForm'
@@ -93,7 +94,16 @@ function Details({ id, saved }: { id: number; saved: MatchDraft }) {
 
   return (
     <>
-      <MatchForm form={form} draft={draft} errors={errors} onChange={change} onSubmit={submit}>
+      <MatchForm
+        form={form}
+        draft={draft}
+        errors={errors}
+        onChange={change}
+        onSubmit={submit}
+        weather={
+          <MatchWeather id={id} onUse={(weather, temperatureF) => change((d) => ({ ...d, weather, temperatureF }))} />
+        }
+      >
         {save.error && <ErrorNote what="This could not be saved." error={save.error} />}
         <div className="flex items-center gap-2">
           <Button type="submit" disabled={save.isPending || !changed}>

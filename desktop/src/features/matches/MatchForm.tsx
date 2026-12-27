@@ -41,6 +41,7 @@ export function MatchForm({
   onChange,
   onSubmit,
   startFocused = false,
+  weather,
   children,
 }: {
   form: RefObject<HTMLFormElement | null>
@@ -49,6 +50,8 @@ export function MatchForm({
   onChange: (update: (draft: MatchDraft) => MatchDraft) => void
   onSubmit: (e: SubmitEvent) => void
   startFocused?: boolean
+  /** What is known about it, beside the fields for it. */
+  weather?: ReactNode
   /** The buttons. */
   children: ReactNode
 }) {
@@ -216,6 +219,7 @@ export function MatchForm({
               placeholder: usualHalf ? String(usualHalf) : undefined,
             })}
           </div>
+          {weather}
           <fieldset className="flex flex-wrap gap-x-5 gap-y-2">
             <legend className="mb-1.5">Tags</legend>
             {tags

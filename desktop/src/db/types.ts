@@ -1,5 +1,5 @@
 /** The newest migration in `src-tauri/migrations`. */
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 /** `{ $ref: n }` is the row id inserted by statement `n` of the same batch. */
 export type Param = string | number | boolean | null | { $ref: number }

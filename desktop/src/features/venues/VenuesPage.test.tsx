@@ -23,7 +23,7 @@ test('a new venue starts with one field named Main', async () => {
 
 test('a venue with matches is archived, not deleted', async () => {
   const db = createTestDb()
-  await saveVenue(db, { name: 'Old Park', address: '', roundTripMiles: '', notes: '', fields: [{ name: 'Main', surface: 'grass' }] })
+  await saveVenue(db, { name: 'Old Park', address: '', location: '', roundTripMiles: '', notes: '', fields: [{ name: 'Main', surface: 'grass' }] })
   await db.batch([
     {
       sql: `INSERT INTO matches (match_date, timezone, my_role_id, home_team, away_team, field_id, created_at, updated_at)

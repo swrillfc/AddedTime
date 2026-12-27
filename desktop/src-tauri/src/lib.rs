@@ -37,6 +37,8 @@ pub fn run() {
             updates::check_for_update,
             updates::install_update,
             website::open_website,
+            website::fetch_json,
+            website::open_in_maps,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Added Time Desktop")

@@ -2,6 +2,7 @@ mod backup;
 mod db;
 mod report_output;
 mod updates;
+mod website;
 
 use tauri::Manager;
 
@@ -35,6 +36,7 @@ pub fn run() {
             updates::about_app,
             updates::check_for_update,
             updates::install_update,
+            website::open_website,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Added Time Desktop")

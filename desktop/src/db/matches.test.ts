@@ -108,11 +108,11 @@ test('the same slot and the goal tally feed the warnings', async () => {
   await run(db, "INSERT INTO venues (name) VALUES ('Example Park')")
   await run(db, "INSERT INTO fields (venue_id, name) VALUES (1, 'Field 3')")
   const id = await save(db, { fieldId: '1' })
-  expect(await matchContext(db, id)).toEqual({ sameSlot: 0, homeGoals: 0, awayGoals: 0 })
+  expect(await matchContext(db, id)).toEqual({ sameSlot: 0, homeGoals: 0, awayGoals: 0, lapsed: [] })
   await save(db, { fieldId: '1' })
   await run(db, `INSERT INTO match_events (match_id, type, side, goal_kind, period, created_at) VALUES
     (${id}, 'goal', 'home', 'open_play', '1H', 0), (${id}, 'goal', 'home', 'own_goal', '2H', 0), (${id}, 'goal', 'home', 'penalty', 'PK', 0)`)
-  expect(await matchContext(db, id)).toEqual({ sameSlot: 1, homeGoals: 1, awayGoals: 1 })
+  expect(await matchContext(db, id)).toEqual({ sameSlot: 1, homeGoals: 1, awayGoals: 1, lapsed: [] })
 })
 
 test('a match with fees is kept; otherwise everything goes with it', async () => {

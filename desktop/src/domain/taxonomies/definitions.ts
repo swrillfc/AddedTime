@@ -78,6 +78,7 @@ export const TAXONOMIES: Record<TaxonomyKey, TaxonomyDef> = {
     usedBy: [
       { table: 'matches', column: 'league_id' },
       { table: 'fee_schedules', column: 'league_id' },
+      { table: 'league_registrations', column: 'league_id' },
       { table: 'report_templates', column: 'league_id' },
     ],
   },

@@ -2,6 +2,7 @@ import { type Checked, sameName } from '@/domain/checked'
 import { type MatchFilter, matchWhere, NO_FILTER } from '@/domain/filters'
 import {
   type MatchColumns,
+  type Lapsed,
   type MatchContext,
   type MatchDraft,
   type MatchValues,
@@ -166,13 +167,29 @@ export async function matchContext(db: Db, id: number): Promise<MatchContext> {
     return `(SELECT count(*) FROM match_events WHERE match_id = m.id AND type = 'goal' AND period IS NOT 'PK'
              AND side = CASE WHEN goal_kind IS 'own_goal' THEN '${other}' ELSE '${side}' END)`
   }
-  const [context] = await db.select<MatchContext>(
+  const [context] = await db.select<Omit<MatchContext, 'lapsed'>>(
     `SELECT (SELECT count(*) FROM matches o WHERE o.id <> m.id AND o.kickoff_at = m.kickoff_at AND o.field_id = m.field_id)
               AS sameSlot, ${goals('home')} AS homeGoals, ${goals('away')} AS awayGoals
      FROM matches m WHERE m.id = ?`,
     [id],
   )
-  return context
+  // Only for a match still to come: nothing can be done about the others.
+  const lapsed = await db.select<Lapsed>(
+    `WITH needed AS (
+       SELECT r.id, r.name, r.expires_on, m.match_date FROM matches m
+       JOIN league_registrations lr ON lr.league_id = m.league_id
+       JOIN registrations r ON r.id = lr.registration_id AND r.archived = 0
+       WHERE m.id = ? AND m.status = 'scheduled'
+     )
+     SELECT name, expires_on AS expiresOn, NULL AS neededBy FROM needed WHERE expires_on < match_date
+     UNION ALL
+     SELECT q.name, q.expires_on, group_concat(n.name, ', ' ORDER BY n.name) FROM needed n
+     JOIN registration_requirements rr ON rr.registration_id = n.id
+     JOIN requirements q ON q.id = rr.requirement_id
+     WHERE q.expires_on < n.match_date GROUP BY q.id`,
+    [id],
+  )
+  return { ...context, lapsed }
 }
 
 export type MatchContents = { events: number; reports: number; versions: number; fees: number }

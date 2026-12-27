@@ -7,7 +7,7 @@ export type Validation =
   | { ok: true; values: Record<string, Value> }
   | { ok: false; errors: Record<string, string> }
 
-const isRealDate = (s: string) => {
+export const isRealDate = (s: string) => {
   const d = new Date(`${s}T00:00:00Z`)
   return /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s)
 }

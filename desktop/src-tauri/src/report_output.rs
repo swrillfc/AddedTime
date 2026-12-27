@@ -62,9 +62,12 @@ fn put_in_outbox(app: &AppHandle, file_name: &str, bytes: &[u8]) -> Result<PathB
 #[tauri::command]
 pub async fn open_report_pdf(app: AppHandle, file_name: String, bytes: Vec<u8>) -> Result<(), String> {
     let path = put_in_outbox(&app, &file_name, &bytes)?;
+    if open_with_system(path.as_os_str())? { Ok(()) } else { Err("No app on this computer opened the PDF.".into()) }
+}
+
+pub fn open_with_system(target: &std::ffi::OsStr) -> Result<bool, String> {
     let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-    let status = Command::new(opener).arg(&path).status().map_err(|e| e.to_string())?;
-    if status.success() { Ok(()) } else { Err("No app on this computer opened the PDF.".into()) }
+    Ok(Command::new(opener).arg(target).status().map_err(|e| e.to_string())?.success())
 }
 
 /// Asks where to save it. False if the dialog was closed.

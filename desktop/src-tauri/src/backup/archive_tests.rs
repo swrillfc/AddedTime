@@ -73,7 +73,8 @@ async fn manifest_describes_the_contents() {
     let out = data.path().join("out.atbackup");
     let made = create(&pool, data.path(), &out, None).await.unwrap();
     let seen = inspect(&out, None).unwrap();
-    assert_eq!((seen.matches, seen.paid_cents, seen.expenses, seen.schema_version), (1, 10050, 0, 2));
+    let newest = crate::db::migrations().last().unwrap().version;
+    assert_eq!((seen.matches, seen.paid_cents, seen.expenses, seen.schema_version), (1, 10050, 0, newest));
     assert_eq!(seen.created_at, made.created_at);
 }
 

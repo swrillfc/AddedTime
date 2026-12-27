@@ -1,12 +1,13 @@
 import { screen, within } from '@testing-library/react'
 import { renderApp } from '@/test/renderApp'
 
-test('sidebar lists the six sections in order', async () => {
+test('sidebar lists the sections in order', async () => {
   renderApp('/')
   const links = within(await screen.findByRole('navigation', { name: 'Sections' })).getAllByRole('link')
   expect(links.map((l) => l.textContent)).toEqual([
     'Dashboard',
     'Matches & Reports',
+    'Registrations',
     'Finances & Taxes',
     'Pitch Analytics & Heatmaps',
     'Integrations / Import',
@@ -17,6 +18,7 @@ test('sidebar lists the six sections in order', async () => {
 test.each([
   ['/', 'Dashboard'],
   ['/matches', 'Matches & Reports'],
+  ['/registrations', 'Registrations'],
   ['/finances', 'Finances & Taxes'],
   ['/pitch', 'Pitch Analytics & Heatmaps'],
   ['/integrations', 'Integrations / Import'],

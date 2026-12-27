@@ -11,6 +11,7 @@ import { isFiltering } from '@/domain/filters'
 import { formatDate, formatTime } from '@/domain/time'
 import { AddMatch, FirstMatch } from '@/features/matches/MatchListPage'
 import { useMatches } from '@/features/matches/useMatches'
+import { Renewals } from '@/features/registrations/Renewals'
 import { count } from '@/lib/format'
 
 export function DashboardPage() {
@@ -20,6 +21,7 @@ export function DashboardPage() {
   const empty = years.data?.length === 0
   return (
     <Page title="Dashboard" action={<AddMatch />}>
+      <Renewals />
       {error && <ErrorNote what="Your matches could not be read." error={error} />}
       {empty && <FirstMatch />}
       {years.data && !empty && <FilterBar shown={matches.data?.length} />}

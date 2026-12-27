@@ -85,9 +85,9 @@ test('crew: blank rows are ignored, incomplete and repeated ones are not', () =>
 test('warnings do not block', () => {
   const result = validateMatch(score({ ft: ['2', '1'] }))
   if (!result.ok) throw new Error('should be valid')
-  expect(matchWarnings(result.values, { sameSlot: 0, homeGoals: 0, awayGoals: 0 })).toEqual([])
-  expect(matchWarnings(result.values, { sameSlot: 0, homeGoals: 2, awayGoals: 1 })).toEqual([])
-  expect(matchWarnings(result.values, { sameSlot: 1, homeGoals: 1, awayGoals: 1 })).toEqual([
+  expect(matchWarnings(result.values, { sameSlot: 0, homeGoals: 0, awayGoals: 0, lapsed: [] })).toEqual([])
+  expect(matchWarnings(result.values, { sameSlot: 0, homeGoals: 2, awayGoals: 1, lapsed: [] })).toEqual([])
+  expect(matchWarnings(result.values, { sameSlot: 1, homeGoals: 1, awayGoals: 1, lapsed: [] })).toEqual([
     'Another match has the same date, time and field.',
     'The goals you entered add up to 1 : 1, but the score is 2 : 1.',
   ])

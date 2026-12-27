@@ -3,6 +3,7 @@ import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { MatchListPage } from '@/features/matches/MatchListPage'
 import { MatchPage } from '@/features/matches/MatchPage'
 import { NewMatchPage } from '@/features/matches/NewMatchPage'
+import { RegistrationsPage } from '@/features/registrations/RegistrationsPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { Page, Shell } from './Shell'
 
@@ -24,6 +25,7 @@ export function AppRoutes() {
           <Route path="new" element={<NewMatchPage />} />
           <Route path=":id/*" element={<MatchPage />} />
         </Route>
+        <Route path="registrations" element={<RegistrationsPage />} />
         <Route
           path="finances"
           element={<Upcoming title="Finances & Taxes" note="Fees, mileage and expenses arrive in phase 3." />}

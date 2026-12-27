@@ -9,6 +9,7 @@ pub const DB_URL: &str = "sqlite:addedtime.db";
 
 const INIT_SQL: &str = include_str!("../migrations/0001_init.sql");
 const REPORT_VERSIONS_SQL: &str = include_str!("../migrations/0002_report_versions.sql");
+const REGISTRATIONS_SQL: &str = include_str!("../migrations/0003_registrations.sql");
 
 /// Applied migrations are checksummed: never edit one that has shipped, add the next.
 /// Never drop or rebuild a table in one: foreign keys are on, so its children would be deleted.
@@ -16,6 +17,7 @@ pub fn migrations() -> Vec<Migration> {
     vec![
         Migration { version: 1, description: "init", sql: INIT_SQL, kind: MigrationKind::Up },
         Migration { version: 2, description: "report versions", sql: REPORT_VERSIONS_SQL, kind: MigrationKind::Up },
+        Migration { version: 3, description: "registrations", sql: REGISTRATIONS_SQL, kind: MigrationKind::Up },
     ]
 }
 
@@ -152,7 +154,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn version_1_moves_to_version_2_with_its_rows() {
+    async fn version_1_moves_to_the_newest_with_its_rows() {
         let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
         sqlx::raw_sql("PRAGMA foreign_keys = ON").execute(&pool).await.unwrap();
         let list = migrations();
@@ -174,7 +176,7 @@ mod tests {
                 .await
                 .unwrap();
         assert_eq!((league.as_str(), email), ("Piedmont", None));
-        assert_eq!(list.last().unwrap().version, 2);
+        assert_eq!(list.last().unwrap().version, 3);
     }
 
     fn st(sql: &str, params: Value) -> Statement {

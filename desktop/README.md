@@ -69,6 +69,16 @@ Change something afterwards and the report shows what is different. Issue correc
 
 A league with its own questions gets a template in Settings, Report Templates.
 
+## Registrations
+
+Add each association you register with, when it expires, and the leagues you need it for. Courses, background checks and fitness tests go under Requirements, and one can count towards several associations.
+
+- The dashboard lists what expires within 60 days, or can be renewed already. Reminders appear in the app only.
+- A scheduled match warns you when something its league needs will have expired by then. You can still save it.
+- **Renew** fills in the next dates for you to check, and keeps the old period as history.
+
+The app does not know any association's own deadlines: it works from the dates you enter.
+
 ## Backups
 
 Settings, Backup & Import. Choose one or more places:

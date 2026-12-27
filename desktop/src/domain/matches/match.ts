@@ -1,5 +1,5 @@
 import { blankToNull, type Checked, checked, sameName } from '@/domain/checked'
-import { toInstant } from '@/domain/time'
+import { formatDateLong, toInstant } from '@/domain/time'
 import type { MatchStatus } from './values'
 
 export type ScoreKey = 'ht' | 'ft' | 'et' | 'pk'
@@ -206,12 +206,15 @@ export function validateMatch(draft: MatchDraft): Checked<MatchValues> {
   )
 }
 
-/** Other matches in the same slot, and the goals recorded as events. */
-export type MatchContext = { sameSlot: number; homeGoals: number; awayGoals: number }
+/** Something you need for the match that will have expired. `neededBy` names the registrations a requirement counts towards. */
+export type Lapsed = { name: string; expiresOn: string; neededBy: string | null }
+
+/** Other matches in the same slot, the goals recorded as events, and what will have expired. */
+export type MatchContext = { sameSlot: number; homeGoals: number; awayGoals: number; lapsed: Lapsed[] }
 
 export function matchWarnings(
   values: Pick<MatchColumns, 'ft_home' | 'ft_away' | 'et_home' | 'et_away'>,
-  { sameSlot, homeGoals, awayGoals }: MatchContext,
+  { sameSlot, homeGoals, awayGoals, lapsed }: MatchContext,
 ): string[] {
   const warnings: string[] = []
   if (sameSlot) warnings.push('Another match has the same date, time and field.')
@@ -220,6 +223,12 @@ export function matchWarnings(
   // Many leagues do not record scorers, so no goals at all is not a mismatch.
   if (home !== null && homeGoals + awayGoals > 0 && (home !== homeGoals || away !== awayGoals))
     warnings.push(`The goals you entered add up to ${homeGoals} : ${awayGoals}, but the score is ${home} : ${away}.`)
+  for (const { name, expiresOn, neededBy } of lapsed)
+    warnings.push(
+      neededBy
+        ? `Your ${name}, needed for ${neededBy}, expires on ${formatDateLong(expiresOn)}, before this match.`
+        : `Your ${name} registration expires on ${formatDateLong(expiresOn)}, before this match.`,
+    )
   return warnings
 }
 

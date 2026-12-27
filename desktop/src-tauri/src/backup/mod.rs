@@ -2,6 +2,7 @@
 
 pub mod archive;
 pub mod places;
+pub mod restore;
 #[cfg(test)]
 mod testing;
 

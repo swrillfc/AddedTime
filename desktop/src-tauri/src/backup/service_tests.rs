@@ -101,3 +101,32 @@ fn errors_reach_the_page_with_a_kind_and_words() {
         "This backup was made by a newer version of the app (2.0). Update the app, then import it."
     );
 }
+
+#[tokio::test]
+async fn quitting_backs_up_only_what_no_backup_has() {
+    let (data, home, pool, backups) = setup(Ok(None)).await;
+    let documents = home.path().join("Documents").join(FOLDER);
+    assert!(backups.back_up_if_changed().await.unwrap());
+    let first = std::fs::metadata(only_file(&home)).unwrap().modified().unwrap();
+    assert!(!backups.back_up_if_changed().await.unwrap());
+    assert_eq!(std::fs::metadata(only_file(&home)).unwrap().modified().unwrap(), first);
+
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    super::testing::add_match(&pool).await;
+    let status = backups.status().unwrap();
+    assert!(status.changed_at > status.last["mac"].saved_at);
+    assert!(backups.back_up_if_changed().await.unwrap());
+    assert_eq!(inspect(&only_file(&home), None).unwrap().matches, 1);
+
+    // Between an import and the restart the old data must not reach a backup again.
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    super::testing::add_match(&pool).await;
+    std::fs::create_dir(data.path().join("pending-restore")).unwrap();
+    assert!(!backups.back_up_if_changed().await.unwrap());
+    std::fs::remove_dir(data.path().join("pending-restore")).unwrap();
+
+    std::fs::remove_dir_all(&documents).unwrap();
+    backups.set_places(vec![]).unwrap();
+    assert!(!backups.back_up_if_changed().await.unwrap());
+    assert!(!documents.exists());
+}

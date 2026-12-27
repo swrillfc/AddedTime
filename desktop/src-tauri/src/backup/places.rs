@@ -1,7 +1,7 @@
 //! Where copies of a backup go. Cloud places are ordinary folders that Apple or
 //! Google keeps in sync.
 
-use super::{BackupError, archive};
+use super::{BackupError, archive, restore};
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
@@ -42,6 +42,17 @@ pub struct LastRun {
     /// The automatic files this Mac put here, oldest first. Only these are ever
     /// replaced or removed: another Mac may be using the same folder.
     pub written: Vec<String>,
+    /// The automatic file that the next one of the same day may replace.
+    pub current: Option<AutoFile>,
+    /// The folder all this is about.
+    pub path: PathBuf,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct AutoFile {
+    pub name: String,
+    pub at: i64,
+    pub matches: i64,
 }
 
 /// Kept beside the database, not in it: folder paths belong to this Mac and
@@ -143,16 +154,25 @@ pub async fn run(
         Err(e) => return Err(record_failure(config, now, e)),
     };
 
+    let replaced = restore::last_replaced(data_dir).unwrap_or(0);
     for place in &config.places {
         let last = config.last.entry(place.id.clone()).or_default();
+        if last.path != place.path {
+            // Another folder, where the files with these names are not ours.
+            *last = LastRun { path: place.path.clone(), ..LastRun::default() };
+        }
         last.at = now.timestamp_millis();
-        match save_copy(&made, &place.path, &last.written, trigger, now) {
+        // After an import, or once the matches are gone, today's file may be the
+        // only good one, so a new one is started beside it.
+        let mine = last.current.as_ref().filter(|c| c.at > replaced && (manifest.matches > 0 || c.matches == 0));
+        match save_copy(&made, &place.path, mine.map(|c| c.name.as_str()), trigger, now) {
             Ok((dir, name)) => {
                 last.saved_at = Some(last.at);
                 last.error = None;
                 if trigger == Trigger::Auto {
                     last.written.retain(|w| *w != name);
                     last.written.push(name.clone());
+                    last.current = Some(AutoFile { name: name.clone(), at: last.at, matches: manifest.matches });
                     // An app that has just been emptied, or has yet to be filled,
                     // must not push out the backups that hold the data.
                     if manifest.matches > 0 {
@@ -179,7 +199,7 @@ fn record_failure(config: &mut Config, now: DateTime<Local>, error: BackupError)
 fn save_copy(
     made: &Path,
     parent: &Path,
-    written: &[String],
+    mine: Option<&str>,
     trigger: Trigger,
     now: DateTime<Local>,
 ) -> io::Result<(PathBuf, String)> {
@@ -197,7 +217,7 @@ fn save_copy(
     .to_string();
     let name = (1..)
         .map(|n| if n == 1 { format!("{stem}.atbackup") } else { format!("{stem} {n}.atbackup") })
-        .find(|name| !dir.join(name).exists() || (trigger == Trigger::Auto && written.contains(name)))
+        .find(|name| !dir.join(name).exists() || (trigger == Trigger::Auto && mine == Some(name)))
         .expect("some number is free");
 
     let partial = dir.join(format!(".{name}.partial"));

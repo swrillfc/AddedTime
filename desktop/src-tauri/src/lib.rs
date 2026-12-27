@@ -26,6 +26,11 @@ pub fn run() {
             backup::import_backup,
             backup::undo_import,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Added Time Desktop");
+        .build(tauri::generate_context!())
+        .expect("error while running Added Time Desktop")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                backup::on_quit(app);
+            }
+        });
 }

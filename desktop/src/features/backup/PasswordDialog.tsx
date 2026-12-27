@@ -4,7 +4,15 @@ import { Dialog } from '@/components/ui/dialog'
 import { ErrorNote } from '@/components/ui/error-note'
 import { Input } from '@/components/ui/input'
 
-export function SuggestPassword({ onSet, onClose }: { onSet: () => void; onClose: () => void }) {
+export function SuggestPassword({
+  onSet,
+  onSkip,
+  onClose,
+}: {
+  onSet: () => void
+  onSkip: () => void
+  onClose: () => void
+}) {
   return (
     <Dialog title="Add a password?" onClose={onClose}>
       <p className="text-muted-foreground">
@@ -12,7 +20,7 @@ export function SuggestPassword({ onSet, onClose }: { onSet: () => void; onClose
         idea. You can also set one later.
       </p>
       <div className="mt-6 flex justify-end gap-2">
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="outline" onClick={onSkip}>
           Not now
         </Button>
         <Button onClick={onSet}>Set password</Button>
@@ -24,10 +32,12 @@ export function SuggestPassword({ onSet, onClose }: { onSet: () => void; onClose
 export function PasswordDialog({
   changing,
   save,
+  onSaved,
   onClose,
 }: {
   changing: boolean
   save: (password: string) => Promise<unknown>
+  onSaved: () => void
   onClose: () => void
 }) {
   const [password, setPassword] = useState('')
@@ -44,7 +54,7 @@ export function PasswordDialog({
     setSaving(true)
     try {
       await save(password)
-      onClose()
+      onSaved()
     } catch (e) {
       setFailure(e as Error)
       setSaving(false)
@@ -78,7 +88,9 @@ export function PasswordDialog({
       <form onSubmit={submit} className="flex flex-col gap-4">
         <p className="text-muted-foreground">
           Write this down somewhere safe. A forgotten password cannot be recovered, and its backups cannot be opened.
-          {changing && ' Backups you already have keep their old password.'}
+          {changing
+            ? ' Backups you already have keep their old password.'
+            : ' Backups you already have stay readable without it.'}
         </p>
         {field('backup-password', 'Password', password, setPassword)}
         {field('backup-password-again', 'Type it again', again, setAgain)}

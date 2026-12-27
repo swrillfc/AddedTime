@@ -5,7 +5,7 @@ const NEW_DAY_CHECK = 10 * MINUTE
 
 type Deps = {
   backUp: () => Promise<unknown>
-  /** Whether some place has no backup from today. */
+  /** Whether some place has no backup from today, or lacks earlier changes. */
   isDue: () => boolean
   /** Calls back after each saved change; returns how to stop. */
   onWrite: (cb: () => void) => () => void

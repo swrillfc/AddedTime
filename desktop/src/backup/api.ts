@@ -20,6 +20,8 @@ export type Status = {
   encrypt: boolean
   last: Record<string, LastRun>
   undo: Undo | null
+  /** When the data last changed. */
+  changedAt: number | null
 }
 export type Manifest = {
   appVersion: string

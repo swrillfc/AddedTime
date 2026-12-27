@@ -113,7 +113,9 @@ async fn auto_keeps_the_newest_30_it_wrote() {
     for name in others.into_iter().chain(mine.iter().map(String::as_str)) {
         fs::write(s.dir("a").join(name), "x").unwrap();
     }
-    s.config.last.insert("a".into(), LastRun { written: mine.clone(), ..LastRun::default() });
+    s.config
+        .last
+        .insert("a".into(), LastRun { written: mine.clone(), path: s.home.path().join("a"), ..LastRun::default() });
 
     s.run(Trigger::Manual, at(26, 9)).await.unwrap();
     assert_eq!(names(&s.dir("a")).len(), 35, "a manual backup removes nothing");
@@ -163,7 +165,7 @@ async fn an_empty_app_never_removes_backups() {
     for name in &mine {
         fs::write(s.dir("a").join(name), "x").unwrap();
     }
-    s.config.last.insert("a".into(), LastRun { written: mine, ..LastRun::default() });
+    s.config.last.insert("a".into(), LastRun { written: mine, path: s.home.path().join("a"), ..LastRun::default() });
     s.run(Trigger::Auto, at(27, 9)).await.unwrap();
     assert_eq!(names(&s.dir("a")).len(), 31);
 }
@@ -221,4 +223,45 @@ fn a_damaged_config_file_falls_back_and_is_kept() {
     let (config, origin) = load_config(data.path(), home.path());
     assert_eq!((config.places.len(), origin), (1, Origin::Damaged));
     assert_eq!(names(data.path()), ["backup-config.bad.json"]);
+}
+
+#[tokio::test]
+async fn after_an_import_todays_file_is_left_alone() {
+    let mut s = setup().await;
+    s.run(Trigger::Auto, at(27, 9)).await.unwrap();
+    let first = "Added Time 2026-12-27 auto.atbackup";
+    let before = fs::read(s.dir("a").join(first)).unwrap();
+    // What an import leaves behind.
+    let set = s.data.path().join("before-restore").join(at(27, 10).timestamp_millis().to_string());
+    fs::create_dir_all(set).unwrap();
+    add_match(&s.pool).await;
+    s.run(Trigger::Manual, at(27, 11)).await.unwrap();
+    s.run(Trigger::Auto, at(27, 12)).await.unwrap();
+    s.run(Trigger::Auto, at(27, 13)).await.unwrap();
+    assert_eq!(fs::read(s.dir("a").join(first)).unwrap(), before);
+    let second = "Added Time 2026-12-27 auto 2.atbackup";
+    assert_eq!(names(&s.dir("a")), ["Added Time 2026-12-27 113005.atbackup", second, first]);
+}
+
+#[tokio::test]
+async fn an_empty_app_does_not_replace_todays_file_that_has_matches() {
+    let mut s = setup().await;
+    s.run(Trigger::Auto, at(27, 9)).await.unwrap();
+    sqlx::query("DELETE FROM matches").execute(&s.pool).await.unwrap();
+    s.run(Trigger::Auto, at(27, 10)).await.unwrap();
+    assert_eq!(inspect(&s.dir("a").join("Added Time 2026-12-27 auto.atbackup"), None).unwrap().matches, 1);
+    assert_eq!(names(&s.dir("a")).len(), 2);
+}
+
+#[tokio::test]
+async fn a_place_pointed_at_another_folder_owns_nothing_there() {
+    let mut s = setup().await;
+    s.run(Trigger::Auto, at(27, 9)).await.unwrap();
+    let theirs = s.home.path().join("c").join(FOLDER);
+    fs::create_dir_all(&theirs).unwrap();
+    fs::write(theirs.join("Added Time 2026-12-27 auto.atbackup"), "another Mac").unwrap();
+    s.config.places[0].path = s.home.path().join("c");
+    s.run(Trigger::Auto, at(27, 10)).await.unwrap();
+    assert_eq!(fs::read(theirs.join("Added Time 2026-12-27 auto.atbackup")).unwrap(), b"another Mac");
+    assert_eq!(s.config.last["a"].written, ["Added Time 2026-12-27 auto 2.atbackup"]);
 }

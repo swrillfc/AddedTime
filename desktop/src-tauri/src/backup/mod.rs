@@ -11,11 +11,12 @@ use places::{Config, Found, LastRun, Origin, Place, Trigger};
 use restore::Undo;
 use serde::Serialize;
 use sqlx::SqlitePool;
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 use tauri::async_runtime::Mutex;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_sql::DbInstances;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -139,6 +140,9 @@ pub struct Status {
     encrypt: bool,
     last: BTreeMap<String, LastRun>,
     undo: Option<Undo>,
+    /// When the data last changed. Later than a place's last save means that place is behind.
+    #[serde(rename = "changedAt")]
+    changed_at: Option<i64>,
 }
 
 pub struct Backups {
@@ -174,7 +178,19 @@ impl Backups {
             encrypt: config.encrypt,
             last: config.last,
             undo: restore::undo_available(&self.data_dir),
+            changed_at: self.changed_at(),
         }
+    }
+
+    fn changed_at(&self) -> Option<i64> {
+        ["", "-wal", "-journal"]
+            .iter()
+            .filter_map(|suffix| {
+                let file = self.data_dir.join(format!("{}{suffix}", archive::DB_FILE));
+                let time = std::fs::metadata(file).ok()?.modified().ok()?;
+                Some(chrono::DateTime::<chrono::Utc>::from(time).timestamp_millis())
+            })
+            .max()
     }
 
     pub fn status(&self) -> Result<Status, BackupError> {
@@ -210,6 +226,38 @@ impl Backups {
         places::save_config(&self.data_dir, &config)?;
         Ok(self.describe(config))
     }
+
+    /// For quitting, when the page is no longer there to do it. True if a backup was tried.
+    pub async fn back_up_if_changed(&self) -> Result<bool, BackupError> {
+        let config = self.load()?;
+        let Some(changed) = self.changed_at() else { return Ok(false) };
+        let behind = |p: &Place| config.last.get(&p.id).and_then(|l| l.saved_at).is_none_or(|saved| saved <= changed);
+        if restore::is_pending(&self.data_dir) || !config.places.iter().any(behind) {
+            return Ok(false);
+        }
+        let options = SqliteConnectOptions::new().filename(self.data_dir.join(archive::DB_FILE));
+        let pool = SqlitePoolOptions::new().max_connections(1).connect_with(options).await?;
+        let result = self.back_up(&pool, Trigger::Auto).await;
+        pool.close().await;
+        result.map(|_| true)
+    }
+}
+
+/// Backs up unsaved changes as the app quits. Gives up after a while, so that a
+/// drive that does not answer cannot keep the app open.
+pub fn on_quit(app: &AppHandle) {
+    let (done, wait) = std::sync::mpsc::channel();
+    let app = app.clone();
+    std::thread::spawn(move || {
+        tauri::async_runtime::block_on(async {
+            let backups = app.state::<Backups>();
+            let _busy = backups.busy.lock().await;
+            // The next start tries again if this fails.
+            let _ = backups.back_up_if_changed().await;
+        });
+        let _ = done.send(());
+    });
+    let _ = wait.recv_timeout(std::time::Duration::from_secs(15));
 }
 
 /// What went wrong before the page asked for anything, if something did.
@@ -266,14 +314,25 @@ pub async fn inspect_backup(path: PathBuf, password: Option<String>) -> Result<M
     archive::inspect(&path, password.as_deref())
 }
 
+/// An ordinary backup of what is about to be replaced. Not a condition: the
+/// database may not even open, and the data is set aside in any case.
+async fn save_before_replacing(backups: &Backups, instances: &DbInstances) {
+    if let Ok(pool) = crate::db::open_pool(instances).await {
+        let _ = backups.back_up(&pool, Trigger::Manual).await;
+    }
+}
+
 #[tauri::command]
 pub async fn import_backup(
     app: AppHandle,
     backups: State<'_, Backups>,
+    instances: State<'_, DbInstances>,
     path: PathBuf,
     password: Option<String>,
 ) -> Result<(), BackupError> {
     let _busy = backups.busy.lock().await;
+    archive::inspect(&path, password.as_deref())?;
+    save_before_replacing(&backups, &instances).await;
     let now = chrono::Utc::now().timestamp_millis();
     restore::stage(&path, password.as_deref(), &backups.data_dir, now).await?;
     app.request_restart();
@@ -281,8 +340,13 @@ pub async fn import_backup(
 }
 
 #[tauri::command]
-pub async fn undo_import(app: AppHandle, backups: State<'_, Backups>) -> Result<(), BackupError> {
+pub async fn undo_import(
+    app: AppHandle,
+    backups: State<'_, Backups>,
+    instances: State<'_, DbInstances>,
+) -> Result<(), BackupError> {
     let _busy = backups.busy.lock().await;
+    save_before_replacing(&backups, &instances).await;
     restore::stage_undo(&backups.data_dir, chrono::Utc::now().timestamp_millis()).await?;
     app.request_restart();
     Ok(())

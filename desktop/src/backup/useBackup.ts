@@ -28,7 +28,10 @@ export function useBackup() {
   }
 }
 
-const savedToday = (at?: number | null) => !!at && new Date(at).toDateString() === new Date().toDateString()
+const isBehind = ({ last, changedAt }: Status, { id }: Place) => {
+  const at = last[id]?.savedAt
+  return !at || at <= (changedAt ?? 0) || new Date(at).toDateString() !== new Date().toDateString()
+}
 
 /** Runs for as long as the app's main screen is up. */
 export function useAutoBackup() {
@@ -38,7 +41,10 @@ export function useAutoBackup() {
     if (!ready) return
     const status = () => client.getQueryData<Status>(KEY)
     return startAutoBackup({
-      isDue: () => !!status()?.places.some((p) => !savedToday(status()?.last[p.id]?.savedAt)),
+      isDue: () => {
+        const now = status()
+        return !!now?.places.some((p) => isBehind(now, p))
+      },
       onWrite: onDbWrite,
       backUp: async () => {
         if (status()?.places.length) client.setQueryData(KEY, await backUp('auto'))

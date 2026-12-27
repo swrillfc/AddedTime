@@ -18,6 +18,8 @@ const FOLDER = 'Added Time Backups'
 export function BackupPage() {
   const { status, run, savePlaces, savePassword } = useBackup()
   const [asking, setAsking] = useState<'suggest' | 'password' | null>(null)
+  /** A cloud place that waits for the password question: nothing readable may go there first. */
+  const [waiting, setWaiting] = useState<Place | null>(null)
 
   if (status.error) return <ErrorNote what="Your backup settings could not be read." error={status.error} />
   if (!status.data) return null
@@ -27,9 +29,19 @@ export function BackupPage() {
   const latest = Math.max(0, ...places.map((p) => last[p.id]?.savedAt ?? 0))
   const error = run.error ?? savePlaces.error ?? savePassword.error
 
+  const save = (place: Place) => savePlaces.mutate([...places.filter((p) => p.id !== place.id), place])
   const add = (place: Place) => {
-    savePlaces.mutate([...places.filter((p) => p.id !== place.id), place])
-    if (!encrypt && place.kind !== 'mac' && place.kind !== 'folder') setAsking('suggest')
+    if (encrypt || place.kind === 'mac' || place.kind === 'folder') return save(place)
+    setWaiting(place)
+    setAsking('suggest')
+  }
+  const stopAsking = () => {
+    setWaiting(null)
+    setAsking(null)
+  }
+  const saveWaiting = () => {
+    if (waiting) save(waiting)
+    stopAsking()
   }
   const remove = (id: string) => savePlaces.mutate(places.filter((p) => p.id !== id))
   const choose = async (kind: 'folder' | 'icloud' | 'google') => {
@@ -48,7 +60,8 @@ export function BackupPage() {
         </div>
         <p className="mt-1 text-muted-foreground">
           {latest ? `Last backup: ${formatMoment(latest)}.` : 'Nothing has been backed up yet.'} The app also backs up on
-          its own each day and after changes, and keeps the newest 30 in each place.
+          its own each day and after changes, and keeps the newest 30 automatic
+          backups in each place.
         </p>
         {places.length === 0 && (
           <p role="alert" className="mt-3 rounded-md border border-caution px-3 py-2">
@@ -144,12 +157,15 @@ export function BackupPage() {
         </div>
       </section>
 
-      {asking === 'suggest' && <SuggestPassword onSet={() => setAsking('password')} onClose={() => setAsking(null)} />}
+      {asking === 'suggest' && (
+        <SuggestPassword onSet={() => setAsking('password')} onSkip={saveWaiting} onClose={stopAsking} />
+      )}
       {asking === 'password' && (
         <PasswordDialog
           changing={encrypt}
           save={(password) => savePassword.mutateAsync(password)}
-          onClose={() => setAsking(null)}
+          onSaved={saveWaiting}
+          onClose={stopAsking}
         />
       )}
     </div>

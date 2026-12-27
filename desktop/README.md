@@ -39,7 +39,7 @@ Settings, Backup & Import. Choose one or more places:
 | Google Drive | `Added Time Backups` in My Drive (needs Google Drive for desktop) |
 | Another folder | `Added Time Backups` in the folder you choose, such as a USB drive |
 
-The app backs up at the first open of each day and soon after changes. It keeps the newest 30 automatic files in each place, and never deletes the ones you make with Back up now.
+The app backs up at the first open of each day and soon after changes, and when you quit if something is not backed up yet. It keeps the newest 30 automatic files in each place, and never deletes the ones you make with Back up now.
 
 A password is optional. A forgotten one cannot be recovered.
 
@@ -51,6 +51,10 @@ A password is optional. A forgotten one cannot be recovered.
 4. Turn on the backup places and set the password again. Those settings belong to each Mac.
 
 If the database will not open, the error screen offers the same import.
+
+### Undo an import
+
+Undo import steps back one import at a time, to the data you started with. The app also makes an ordinary backup before each import and undo, and keeps what was replaced for at least 30 days in `before-restore` in the data folder.
 
 ### Open a backup without the app
 

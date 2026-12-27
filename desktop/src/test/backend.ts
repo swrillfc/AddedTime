@@ -23,6 +23,7 @@ export const status = (over: Partial<Status> = {}): Status => ({
   encrypt: false,
   last: { mac: lastRun() },
   undo: null,
+  changedAt: 0,
   ...over,
 })
 

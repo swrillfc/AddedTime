@@ -37,19 +37,44 @@ test('backs up on request', async () => {
   await waitFor(async () => expect(await row('This Mac')).toHaveTextContent(/Saved today at/))
 })
 
-test('a cloud place suggests a password, and "Not now" keeps the choice', async () => {
+test('a cloud place suggests a password before anything is saved there', async () => {
   const { called } = mockBackend()
   renderApp('/settings/backup')
   await user.click(await screen.findByRole('switch', { name: 'iCloud Drive' }))
   const dialog = await screen.findByRole('dialog', { name: 'Add a password?' })
+  expect(called('set_backup_places')).toHaveLength(0)
+  expect(called('back_up')).toHaveLength(0)
   await user.click(within(dialog).getByRole('button', { name: 'Not now' }))
+  await waitFor(() => expect(screen.getByRole('switch', { name: 'iCloud Drive' })).toBeChecked())
   expect(screen.queryByRole('dialog')).toBeNull()
-  expect(screen.getByRole('switch', { name: 'iCloud Drive' })).toBeChecked()
   expect(called('set_backup_places')[0].args.places).toEqual([
     status().places[0],
     { id: 'icloud', kind: 'icloud', path: status().found[1].path },
   ])
-  expect(called('back_up').length).toBe(1) // a new place gets its first copy now
+  await waitFor(() => expect(called('back_up').length).toBe(1)) // a new place gets its first copy now
+})
+
+test('choosing a password for a cloud place saves it before the first copy', async () => {
+  const { calls } = mockBackend()
+  renderApp('/settings/backup')
+  const cloud = await screen.findByRole('switch', { name: 'iCloud Drive' })
+  await user.click(cloud)
+  await user.click(await screen.findByRole('button', { name: 'Set password' }))
+  // Backing out leaves the place off.
+  await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+  expect(cloud).not.toBeChecked()
+
+  await user.click(cloud)
+  await user.click(await screen.findByRole('button', { name: 'Set password' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Set a backup password' })
+  expect(dialog).toHaveTextContent('Backups you already have stay readable without it')
+  await user.type(within(dialog).getByLabelText('Password'), 'pw')
+  await user.type(within(dialog).getByLabelText('Type it again'), 'pw')
+  await user.click(within(dialog).getByRole('button', { name: 'Set password' }))
+  await waitFor(() => expect(screen.getByRole('switch', { name: 'iCloud Drive' })).toBeChecked())
+  await waitFor(() => expect(calls.at(-1)?.cmd).toBe('back_up'))
+  const order = calls.map((c) => c.cmd).filter((c) => c !== 'backup_status' && /backup|back_up/.test(c))
+  expect(order).toEqual(['set_backup_password', 'set_backup_places', 'back_up'])
 })
 
 test('no suggestion when there is a password already', async () => {
@@ -116,4 +141,10 @@ test('no automatic backup when today has one', async () => {
   await waitFor(() => expect(called('backup_status').length).toBeGreaterThan(0))
   await new Promise((r) => setTimeout(r, 50))
   expect(called('back_up')).toHaveLength(0)
+})
+
+test('changes that missed their backup are backed up at the next start', async () => {
+  const { called } = mockBackend(status({ changedAt: Date.now(), last: { mac: lastRun({ savedAt: Date.now() - 1000 }) } }))
+  renderApp('/')
+  await waitFor(() => expect(called('back_up')[0]?.args).toEqual({ trigger: 'auto' }))
 })

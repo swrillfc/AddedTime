@@ -201,11 +201,9 @@ Run as throwaway scripts, on simulated tracks rather than real recordings:
 
 ## Strava
 
-Each user registers their own API app with callback domain `localhost`. The app opens the browser, listens once on `127.0.0.1` with a random `state` value and a 2-minute timeout, exchanges the code, and stores tokens in the Keychain. A custom link scheme is not used, because Strava validates a web domain.
+There is no connection to Strava's API, against the first plan. Its API Policy (June 1, 2026, read December 27, 2026) allows keeping data for 7 days at most (6.2), and does not allow storing geographic information (5.7) or analysing it (5.4). A heatmap of a saved recording is all three. It also needs a paid subscription.
 
-- **Cost:** since June 2026 Strava reportedly requires a paid subscription for API access. File import covers the same data without it, so nothing depends on Strava.
-- **Moving address:** Strava has announced a new API address for early 2027 with no firm date. The base URL is a setting, and both hosts are allowed.
-- **Not verified:** scopes, token lifetime, rate limits and data-retention terms. Strava's documentation site is blocked from the build environment, so these get confirmed before that phase.
+Section 6.6 says that everyone may export their own data, so the app reads that export instead: a ZIP with each activity as FIT, GPX or TCX, some of them in gzip. Only the list at the end of the ZIP and the watch files are read, so photos in it cost nothing. Recordings that did not run through a match are left out, and counted.
 
 ## Backup
 
@@ -214,7 +212,7 @@ One file per backup, holding a consistent copy of the database, a CSV of each ta
 ## Decided after phase 2B
 
 - **Updates:** signed releases on GitHub, described in `desktop/README.md`. The app backs up before it installs one.
-- **Mapbox:** for the pitch corners (heatmaps) only. The owner's own key goes in the Keychain. It was also planned for mileage, but its Product Terms (October 20, 2026, section 2.10.1) do not allow storing any result of a Navigation API, and a mileage log has to be stored. Round trips are typed in once per venue, or looked up with openrouteservice. The heatmap phase must check the same document first, section 2.8 on caching maps in particular.
+- **Mapbox:** for the pitch corners (heatmaps) only. The owner's own key goes in the Keychain. It was also planned for mileage, but its Product Terms (October 20, 2026, section 2.10.1) do not allow storing any result of a Navigation API, and a mileage log has to be stored. Round trips are typed in once per venue, or looked up with openrouteservice. For the corners, section 1.6 allows tracing pure satellite imagery for non-commercial use, so the style is `satellite-v9`. Section 2.8.1 limits keeping map content, so no picture is written to disk, and 1.9 allows requests only when somebody uses the map, so none is fetched ahead. The credits asked for in 1.4 are under the picture.
 - **New fields:** a notice when a field used by a match has no GPS reference points, linking to where they are set. (`pitch_calibrations` holds the four corners.)
 
 - **Registrations:** one entry per association, with its own dates, and requirements (such as a background check) that can count towards several. The dashboard lists what is due within 60 days, and a match warns when the registration its league needs will have expired. Renewing keeps the old period as history. Dates are typed in, and reminders stay inside the app. A certificate can be attached to either, and the fee recorded as an expense.
@@ -230,6 +228,9 @@ One file per backup, holding a consistent copy of the database, a CSV of each ta
 - **Questions:** the model only fills in search settings, from choices the app gives it. It never sees the matches or supplies a number, and the page says what was counted. `swift/model.swift` is compiled by `build.rs` and FoundationModels is linked weakly, so the app still opens on macOS 13. The Mac build checks that.
 - **Order:** registrations, venue locations with weather, finances, insights.
 
+- **Heatmaps, as built:** corners can be placed in any order, since the app sorts them around the pitch, so solving twice (step 2) is not needed. The grid is padded by 6 m, not 12, and the blur is fixed at 3 m, because a slider would change how the same match looks without telling more. It takes about 60 ms a match, so there is no worker. A starting rectangle is only saved once a corner was moved, so there is no "estimated" calibration. Season figures are remembered while the app is open, and `match_metrics` stays unused.
+- **Half time, as built:** found from movement alone, in 20 s steps, with the line between active and not set by the recording itself. Without a clear break it falls back to the kickoff time and the length of the halves, and says so.
+
 ## Build order
 
 1. Scaffold and SQLite
@@ -237,7 +238,9 @@ One file per backup, holding a consistent copy of the database, a CSV of each ta
 3. Finances and taxes
 4. File import
 5. Heatmaps and charts
-6. Strava
+6. Strava, from its export file
+
+All six are built.
 
 Each phase ends with something usable and its own tests. The cloud environment can run the interface, the tests and Rust checks, but a Mac `.app` has to be built on a Mac.
 

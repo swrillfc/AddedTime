@@ -14,6 +14,7 @@ import { formatDate, formatTime } from '@/domain/time'
 import { brief, type Weather } from '@/domain/weather'
 import { AddMatch, FirstMatch } from '@/features/matches/MatchListPage'
 import { useMatches } from '@/features/matches/useMatches'
+import { MissingPoints } from '@/features/pitch/MissingPoints'
 import { Renewals } from '@/features/registrations/Renewals'
 import { useForecasts } from '@/features/weather/useWeather'
 import { useMoney } from '@/features/finances/useFinances'
@@ -27,6 +28,7 @@ export function DashboardPage() {
   return (
     <Page title="Dashboard" action={<AddMatch />}>
       <Renewals />
+      <MissingPoints />
       {error && <ErrorNote what="Your matches could not be read." error={error} />}
       {empty && <FirstMatch />}
       {years.data && !empty && <FilterBar shown={matches.data?.length} />}

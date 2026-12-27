@@ -11,6 +11,7 @@ import { ErrorNote } from '@/components/ui/error-note'
 import { deleteMatch, saveMatch } from '@/db/matches'
 import { type MatchDraft, matchWarnings, validateMatch } from '@/domain/matches/match'
 import { MatchMoney } from '@/features/finances/MatchMoney'
+import { MatchMovement } from '@/features/pitch/MatchMovement'
 import { ReportPanel } from '@/features/reports/ReportPanel'
 import { MatchWeather } from '@/features/weather/MatchWeather'
 import { count } from '@/lib/format'
@@ -45,11 +46,13 @@ export function MatchPage() {
         <Tab to={`/matches/${id}/events`}>Events</Tab>
         <Tab to={`/matches/${id}/report`}>Report</Tab>
         <Tab to={`/matches/${id}/money`}>Money</Tab>
+        <Tab to={`/matches/${id}/movement`}>Movement</Tab>
       </nav>
       <Routes>
         <Route index element={<Details key={id} id={id} saved={match.data} />} />
         <Route path="events" element={<EventsPanel key={id} id={id} match={match.data} />} />
         <Route path="money" element={<MatchMoney key={id} id={id} match={match.data} />} />
+        <Route path="movement" element={<MatchMovement key={id} id={id} />} />
         <Route path="report" element={<ReportPanel key={id} matchId={id} />} />
       </Routes>
     </Page>

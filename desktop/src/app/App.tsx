@@ -5,18 +5,12 @@ import { InsightsPage } from '@/features/insights/InsightsPage'
 import { MatchListPage } from '@/features/matches/MatchListPage'
 import { MatchPage } from '@/features/matches/MatchPage'
 import { NewMatchPage } from '@/features/matches/NewMatchPage'
+import { FieldPage } from '@/features/pitch/FieldPage'
+import { PitchPage } from '@/features/pitch/PitchPage'
 import { RegistrationsPage } from '@/features/registrations/RegistrationsPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { ImportPage } from '@/features/workouts/ImportPage'
-import { Page, Shell } from './Shell'
-
-function Upcoming({ title, note }: { title: string; note: string }) {
-  return (
-    <Page title={title}>
-      <p className="max-w-prose text-muted-foreground">{note}</p>
-    </Page>
-  )
-}
+import { Shell } from './Shell'
 
 export function AppRoutes() {
   return (
@@ -31,10 +25,10 @@ export function AppRoutes() {
         <Route path="registrations" element={<RegistrationsPage />} />
         <Route path="finances/*" element={<FinancesPage />} />
         <Route path="insights" element={<InsightsPage />} />
-        <Route
-          path="pitch"
-          element={<Upcoming title="Pitch Analytics & Heatmaps" note="Heatmaps and fitness charts arrive in phase 5." />}
-        />
+        <Route path="pitch">
+          <Route index element={<PitchPage />} />
+          <Route path="fields/:id" element={<FieldPage />} />
+        </Route>
         <Route path="integrations" element={<ImportPage />} />
         <Route path="settings">
           <Route index element={<SettingsPage />} />

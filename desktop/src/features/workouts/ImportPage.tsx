@@ -21,6 +21,7 @@ import {
   saveWorkouts,
   type WorkoutRow,
 } from '@/db/workouts'
+import { type Entry, unpack } from '@/domain/telemetry/archive'
 import { ACCEPT, readWorkouts } from '@/domain/telemetry/read'
 import { alreadyThere, matchesDuring, type Workout } from '@/domain/telemetry/workout'
 import { formatDate, formatTime, toLocal } from '@/domain/time'
@@ -41,22 +42,23 @@ const beats = (n: number | null) => (n === null ? '' : Math.round(n))
 type Found = { workout: Workout; near: NearMatch[]; suggested: number[]; matchIds: number[] }
 type Chosen = { key: string; name: string; data: Uint8Array<ArrayBuffer>; found: Found[]; problem: string | null }
 
-async function look(db: Db, file: File, others: Workout[]): Promise<Chosen> {
-  const chosen = { key: `${file.name} ${file.size} ${file.lastModified}`, name: file.name }
+const ALREADY = 'This recording is already here.'
+
+async function look(db: Db, key: string, { name, read }: Entry, others: Workout[]): Promise<Chosen> {
   try {
-    const data = new Uint8Array(await file.arrayBuffer())
+    const data = await read()
     const saved = [...(await savedTimes(db)), ...others]
-    const workouts = (await readWorkouts(file.name, data)).filter((w) => !alreadyThere(w, saved))
-    if (!workouts.length) throw new Error('This recording is already here.')
+    const workouts = (await readWorkouts(name, data)).filter((w) => !alreadyThere(w, saved))
+    if (!workouts.length) throw new Error(ALREADY)
     const found: Found[] = []
     for (const workout of workouts) {
       const near = await matchesNear(db, workout.startedAt, workout.endedAt)
       const suggested = matchesDuring(workout, near)
       found.push({ workout, near, suggested, matchIds: suggested })
     }
-    return { ...chosen, data, found, problem: null }
+    return { key, name, data, found, problem: null }
   } catch (e) {
-    return { ...chosen, data: new Uint8Array(), found: [], problem: (e as Error).message }
+    return { key, name, data: new Uint8Array(), found: [], problem: (e as Error).message }
   }
 }
 
@@ -78,25 +80,59 @@ export function ImportPage() {
   const db = useDb()
   const input = useRef<HTMLInputElement>(null)
   const [chosen, setChosen] = useState<Chosen[]>([])
-  const [reading, setReading] = useState(false)
+  const [reading, setReading] = useState<string | null>(null)
+  /** What was in a ZIP but is not offered. */
+  const [leftOut, setLeftOut] = useState<string[]>([])
   const [added, setAdded] = useState(0)
 
   const read = async (files: File[]) => {
-    setReading(true)
+    setReading('Reading the files.')
     setAdded(0)
+    setLeftOut([])
     // One at a time, so the window stays usable with a season of files.
     const all: Chosen[] = []
     for (const file of files) {
-      all.push(
-        await look(
+      const key = `${file.name} ${file.size} ${file.lastModified}`
+      const lookAt = (entry: Entry, i = 0) =>
+        look(
           db,
-          file,
+          `${key} ${i}`,
+          entry,
           all.flatMap((c) => c.found.map((f) => f.workout)),
-        ),
-      )
+        )
+      try {
+        const entries = await unpack(file)
+        if (entries.length === 1) all.push(await lookAt(entries[0]))
+        else {
+          // A whole history: only what was recorded during a match belongs here.
+          const counts = { matched: 0, already: 0, unreadable: 0 }
+          for (const [i, entry] of entries.entries()) {
+            setReading(
+              `Reading ${(i + 1).toLocaleString('en-US')} of ${count(entries.length, 'recording')} in ${file.name}.`,
+            )
+            const one = await lookAt(entry, i)
+            const found = one.found.filter((f) => f.suggested.length)
+            if (found.length) {
+              all.push({ ...one, found })
+              setChosen([...all])
+              counts.matched++
+            } else if (one.problem === ALREADY) counts.already++
+            else if (one.problem) counts.unreadable++
+          }
+          const words = [
+            `${counts.matched} of ${count(entries.length, 'recording')} ${counts.matched === 1 ? 'was' : 'were'} made during a match.`,
+            'The others were left out.',
+            counts.already > 0 && `${counts.already} ${counts.already === 1 ? 'was' : 'were'} already here.`,
+            counts.unreadable > 0 && `${counts.unreadable} could not be read.`,
+          ]
+          setLeftOut((said) => [...said, words.filter(Boolean).join(' ')])
+        }
+      } catch (e) {
+        all.push({ key, name: file.name, data: new Uint8Array(), found: [], problem: (e as Error).message })
+      }
       setChosen([...all])
     }
-    setReading(false)
+    setReading(null)
   }
   const save = useWrite(async () => {
     let n = 0
@@ -128,7 +164,7 @@ export function ImportPage() {
     <Page
       title="Integrations / Import"
       action={
-        <Button disabled={reading || save.isPending} onClick={() => input.current?.click()}>
+        <Button disabled={reading !== null || save.isPending} onClick={() => input.current?.click()}>
           Choose watch files
         </Button>
       }
@@ -146,6 +182,11 @@ export function ImportPage() {
           if (files.length) read(files)
         }}
       />
+      {leftOut.map((words) => (
+        <p key={words} role="status" className="mb-4">
+          {words}
+        </p>
+      ))}
       {chosen.length > 0 && (
         <section aria-label="Chosen files" className="mb-12 max-w-4xl">
           <ul className="mb-4">
@@ -161,18 +202,18 @@ export function ImportPage() {
           </ul>
           <div className="flex gap-2">
             {ready > 0 && (
-              <Button disabled={reading || save.isPending} onClick={() => save.mutate(undefined)}>
+              <Button disabled={reading !== null || save.isPending} onClick={() => save.mutate(undefined)}>
                 {save.isPending ? 'Importing' : `Import ${count(ready, 'recording')}`}
               </Button>
             )}
-            <Button variant="outline" disabled={reading || save.isPending} onClick={() => setChosen([])}>
+            <Button variant="outline" disabled={reading !== null || save.isPending} onClick={() => setChosen([])}>
               {ready ? 'Cancel' : 'Clear'}
             </Button>
           </div>
         </section>
       )}
       <p role="status" className="mb-4 empty:hidden">
-        {reading ? 'Reading the files.' : added > 0 && `${count(added, 'recording')} imported.`}
+        {reading ?? (added > 0 && `${count(added, 'recording')} imported.`)}
       </p>
       <Recordings />
       <Help />
@@ -315,10 +356,14 @@ const Help = () => (
   <section aria-label="Where to find the files" className="max-w-prose border-t pt-6 text-muted-foreground">
     <h2 className="mb-2 font-semibold text-foreground">Where to find the files</h2>
     <p>
-      The app reads FIT, GPX and TCX files. FIT is the best choice when there is one, because it holds everything the
-      watch measured. On the Garmin Connect website, open the activity and choose Export Original, then open the ZIP. On
-      the Strava website, use Export Original or Export GPX. The Apple Watch needs an app that exports workouts as
-      files.
+      The app reads FIT, GPX and TCX files, and ZIPs with them inside. FIT is the best choice when there is one, because
+      it holds everything the watch measured. On the Garmin Connect website, open the activity and choose Export
+      Original. The Apple Watch needs an app that exports workouts as files.
+    </p>
+    <p className="mt-2">
+      For everything on Strava at once, open Settings, then My Account on the Strava website, and request a download of
+      your account. Strava emails you when the ZIP is ready. Choose it here as it is: only recordings made during a
+      match are offered, so add your matches first.
     </p>
     <p className="mt-2">Files stay on this Mac, and a copy is kept with your backups.</p>
   </section>

@@ -9,6 +9,9 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 }
 
+// jsdom draws nothing, and says so at length.
+HTMLCanvasElement.prototype.getContext = () => null
+
 beforeEach(() => {
   mockWindows('main')
   mockBackend()

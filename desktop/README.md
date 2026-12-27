@@ -115,12 +115,23 @@ You can also ask a question in plain words, such as "How many cautions for disse
 
 ## Watch files
 
-Under Integrations / Import, choose FIT, GPX or TCX files. The app proposes the match each recording ran through, from the kickoff time and the length of the halves, and you can change that before or after importing. One recording can cover several matches.
+Under Integrations / Import, choose FIT, GPX or TCX files, or a ZIP with them inside. The app proposes the match each recording ran through, from the kickoff time and the length of the halves, and you can change that before or after importing. One recording can cover several matches.
 
-- FIT is the best choice when there is one: it holds everything the watch measured. On the Garmin Connect website, Export Original gives a ZIP with the FIT file inside.
+- FIT is the best choice when there is one: it holds everything the watch measured. On the Garmin Connect website, Export Original gives a ZIP with the FIT file inside, and it can be chosen as it is.
+- **Everything on Strava at once:** on the Strava website, under Settings, My Account, request a download of your account, and choose the ZIP that Strava emails you. Only recordings made during a match are offered, so add your matches first. The app does not connect to Strava itself, because Strava's rules for apps do not allow keeping recordings or analysing them.
 - A recording that is already there is left out, also when it comes in another format.
 - The original file is kept in the data folder and in your backups, so it can be read again later.
 - The Apple Watch does not save files itself, so it needs an app that exports workouts.
+
+## Heatmaps and movement
+
+A match with a recording has a **Movement** tab: distance, top speed, sprints, heart rate, time at each speed, charts minute by minute, and a heatmap of where you were. **Pitch Analytics & Heatmaps** adds the matches up, and follows the same filters as the dashboard.
+
+- **Halves:** the app works them out from how you moved. Check the four times and save them.
+- **Corners of a field:** a heatmap needs the four corners of the pitch, once for each field. The dashboard lists fields of coming and recorded matches that do not have them. Drag the corners on a satellite picture, over the line of where you went, or paste them from Apple Maps.
+- **Satellite pictures** come from Mapbox with your own token (Settings, Maps). It is kept in the Keychain. Mapbox gets the location of the field while that page is open, and no picture is saved.
+- For assistant referees, the season heatmap turns every match so that your touchline is at the bottom.
+- Speeds: jogging from 4.5 mph, running from 8 mph, sprinting from 12 mph. A sprint lasts at least two seconds.
 
 ## Appearance
 
@@ -132,7 +143,7 @@ A match shows its forecast from 15 days before kickoff. Afterwards, the app look
 
 This needs a kickoff time and a venue with a location. Under Settings, Venues, use **Find from address** (US street addresses), or **Look up in Apple Maps** for a park, then paste the place's link or coordinates.
 
-To do this the app sends [Open-Meteo](https://open-meteo.com/) the match date and the venue's position, rounded to about half a mile, and sends the US Census Bureau an address when you ask it to find one. Nothing else about a match leaves the Mac. Open-Meteo is free for non-commercial use and its data is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+To do this the app sends [Open-Meteo](https://open-meteo.com/) the match date and the venue's position, rounded to about half a mile, and sends the US Census Bureau an address when you ask it to find one. No teams, names or results are sent. Open-Meteo is free for non-commercial use and its data is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Backups
 

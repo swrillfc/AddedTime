@@ -1,13 +1,13 @@
 import { type RawPoint, toWorkout, type Workout } from './workout'
 
 export const MOST_BYTES = 50 * 1024 * 1024
-export const ACCEPT = '.fit,.gpx,.tcx'
+export const ACCEPT = '.fit,.gpx,.tcx,.zip,.gz'
 
 /** Every recording in a watch file. Throws with words for the person who chose it. */
 export async function readWorkouts(name: string, data: Uint8Array<ArrayBuffer>): Promise<Workout[]> {
   const kind = /\.(\w+)$/.exec(name)?.[1].toLowerCase()
-  if (kind === 'zip' || kind === 'gz') throw new Error('Open the ZIP first, then choose the file inside it.')
-  if (kind !== 'fit' && kind !== 'gpx' && kind !== 'tcx') throw new Error('Choose a FIT, GPX or TCX file.')
+  if (kind !== 'fit' && kind !== 'gpx' && kind !== 'tcx')
+    throw new Error('Choose a FIT, GPX or TCX file, or a ZIP with them.')
   if (data.byteLength > MOST_BYTES) throw new Error('This file is larger than 50 MB.')
   if (kind === 'fit') return readFit(data)
   const xml = new DOMParser().parseFromString(new TextDecoder().decode(data), 'application/xml')

@@ -83,7 +83,6 @@ test('two activities in one file are two recordings', async () => {
 
 test.each([
   ['notes.txt', 'hello', /FIT, GPX or TCX/],
-  ['activity.zip', 'PK', /Open the ZIP/],
   ['x.gpx', 'not xml <', /could not be read/],
   ['x.fit', 'not a fit file at all', /could not be read/],
   ['route.gpx', '<gpx><rte><rtept lat="1" lon="2"/></rte></gpx>', /no recording/],

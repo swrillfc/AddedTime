@@ -2,6 +2,7 @@ import { type SubmitEvent, useState } from 'react'
 import { useDb } from '@/app/DbGate'
 import { useWrite } from '@/app/useWrite'
 import { Field } from '@/components/form/Field'
+import { KeyForm } from '@/components/form/KeyForm'
 import { Button } from '@/components/ui/button'
 import { ErrorNote } from '@/components/ui/error-note'
 import { Input } from '@/components/ui/input'
@@ -9,7 +10,7 @@ import { saveSetting } from '@/db/settings'
 import { type Home, type HomeDraft, validateHome } from '@/domain/distance'
 import { formatLocation } from '@/domain/weather'
 import { FindPlace } from './FindPlace'
-import { call, Credit, useHasKey, useHome } from './RoundTrip'
+import { Credit, useHasKey, useHome } from './RoundTrip'
 
 export function HomePage() {
   const home = useHome()
@@ -22,7 +23,12 @@ export function HomePage() {
       </p>
       {home.error && <ErrorNote what="Your home could not be read." error={home.error} />}
       {home.isSuccess && <HomeForm saved={home.data} />}
-      <KeyForm />
+      <KeyForm
+        name="openrouteservice key"
+        has={useHasKey()}
+        command="set_route_key"
+        help="Sign up at account.heigit.org, free, and copy the key it gives you."
+      />
       <p className="mt-8 text-sm text-muted-foreground">
         <Credit />
       </p>
@@ -89,60 +95,6 @@ function HomeForm({ saved }: { saved: Home | null }) {
           {save.data?.ok && 'Saved.'}
         </span>
       </div>
-    </form>
-  )
-}
-
-function KeyForm() {
-  const has = useHasKey()
-  const [key, setKey] = useState('')
-  const save = useWrite(async (key: string | null) => {
-    await call('set_route_key', { key })
-    setKey('')
-  })
-  return (
-    <form
-      noValidate
-      className="mt-10 flex flex-col items-start gap-4"
-      onSubmit={(e: SubmitEvent) => {
-        e.preventDefault()
-        save.mutate(key.trim())
-      }}
-    >
-      {has.data ? (
-        <div className="flex items-center gap-4">
-          <p>A key is saved in the Keychain.</p>
-          <Button variant="outline" size="sm" disabled={save.isPending} onClick={() => save.mutate(null)}>
-            Remove key
-          </Button>
-        </div>
-      ) : (
-        <>
-          <div className="w-full">
-            <Field label="openrouteservice key">
-              {(a11y) => (
-                <Input
-                  {...a11y}
-                  type="password"
-                  value={key}
-                  onChange={(e) => setKey(e.target.value)}
-                  autoComplete="off"
-                />
-              )}
-            </Field>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              Sign up at account.heigit.org, free, and copy the key it gives you. It is kept in this Mac’s Keychain, not
-              in backups.
-            </p>
-          </div>
-          <Button type="submit" disabled={!key.trim() || save.isPending}>
-            Save key
-          </Button>
-        </>
-      )}
-      {(save.error ?? has.error) && (
-        <ErrorNote what="The Keychain could not be used." error={(save.error ?? has.error)!} />
-      )}
     </form>
   )
 }

@@ -6,6 +6,7 @@ import { emptyMatch } from '@/domain/matches/match'
 import { mockBackend } from '@/test/backend'
 import { renderApp } from '@/test/renderApp'
 import { fit, gpx, run, START } from '@/test/workoutFiles'
+import { zip } from '@/test/zip'
 
 const user = userEvent.setup()
 const FILE = new File([fit(run(5400, 10))], 'match.fit')
@@ -86,4 +87,32 @@ test('a failed save leaves no file behind', async () => {
   await user.click(button)
   expect(await screen.findByText('disk full')).toBeInTheDocument()
   expect(called('delete_files')).toHaveLength(1)
+})
+
+test('of a whole Strava export, only the recordings of matches are offered', async () => {
+  const { choose, called } = await setup()
+  const text = (s: string) => new TextEncoder().encode(s)
+  await choose(
+    await zip('export.zip', {
+      'activities/1.fit.gz': await zip.gzip(fit(run(5400, 10))),
+      'activities/2.gpx': text(gpx(run(600, 10), { start: START - 40 * 86_400_000 })),
+      'activities/3.gpx': text('broken'),
+    }),
+  )
+  expect(
+    await screen.findByText(
+      '1 of 3 recordings was made during a match. The others were left out. 1 could not be read.',
+    ),
+  ).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: /First vs. Away/ })).toBeChecked()
+  await user.click(screen.getByRole('button', { name: 'Import 1 recording' }))
+  expect(await screen.findByText('1 recording imported.')).toBeInTheDocument()
+  expect(called('keep_workout')).toHaveLength(1)
+})
+
+test('a ZIP with one recording works like the file inside it', async () => {
+  const { choose } = await setup()
+  await choose(await zip('garmin.zip', { '1_ACTIVITY.fit': fit(run(600, 10), START - 40 * 86_400_000) }))
+  expect(await screen.findByText('1_ACTIVITY.fit')).toBeInTheDocument()
+  expect(screen.getByText(/No match around this time/)).toBeInTheDocument()
 })

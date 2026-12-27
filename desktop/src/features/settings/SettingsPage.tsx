@@ -3,6 +3,7 @@ import { Page } from '@/app/Shell'
 import { TAXONOMIES, type TaxonomyKey } from '@/domain/taxonomies/definitions'
 import { BackupPage } from '@/features/backup/BackupPage'
 import { HomePage } from '@/features/distance/HomePage'
+import { MapsPage } from '@/features/pitch/MapsPage'
 import { TemplatesPage } from '@/features/reports/TemplatesPage'
 import { VenuesPage } from '@/features/venues/VenuesPage'
 import { cn } from '@/lib/utils'
@@ -17,6 +18,7 @@ const PAGES = [
   { key: 'appearance', label: 'Appearance', page: AppearancePage },
   { key: 'you', label: 'Your Details', page: RefereePage },
   { key: 'home', label: 'Home & Distances', page: HomePage },
+  { key: 'maps', label: 'Maps', page: MapsPage },
   { key: 'venues', label: 'Venues', page: VenuesPage },
   { key: 'templates', label: 'Report Templates', page: TemplatesPage },
   { key: 'updates', label: 'Updates', page: UpdatesPage },

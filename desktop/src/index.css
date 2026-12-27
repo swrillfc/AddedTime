@@ -25,6 +25,7 @@
   --destructive: #b3261e;
   --yellow-card: #e3b100;
   --brand: #d3202b;
+  --heat: linear-gradient(to right, #cce3fd00, #9dc8f7, #338ced, #1757ac, #0e3d7e);
 }
 
 .dark {
@@ -44,6 +45,7 @@
   --destructive: #ff8a80;
   --yellow-card: #f7d64a;
   --brand: #f0323c;
+  --heat: linear-gradient(to right, #0e3d7e00, #1757ac, #338ced, #9dc8f7, #cce3fd);
 }
 
 @theme inline {

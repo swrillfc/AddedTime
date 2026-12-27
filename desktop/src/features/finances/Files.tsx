@@ -14,7 +14,7 @@ const call = <T,>(cmd: string, args?: Record<string, unknown>) =>
 /** After the record is gone. A copy that stays behind only takes up room. */
 export async function deleteFiles(relPaths: string[]): Promise<void> {
   if (relPaths.length)
-    await call('delete_receipts', { relPaths }).catch((e) => console.warn('A file was not removed:', e))
+    await call('delete_files', { relPaths }).catch((e) => console.warn('A file was not removed:', e))
 }
 
 /** Receipts or certificates of one record, kept at once rather than with the form around them. */

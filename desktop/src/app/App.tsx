@@ -7,6 +7,7 @@ import { MatchPage } from '@/features/matches/MatchPage'
 import { NewMatchPage } from '@/features/matches/NewMatchPage'
 import { RegistrationsPage } from '@/features/registrations/RegistrationsPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { ImportPage } from '@/features/workouts/ImportPage'
 import { Page, Shell } from './Shell'
 
 function Upcoming({ title, note }: { title: string; note: string }) {
@@ -34,15 +35,7 @@ export function AppRoutes() {
           path="pitch"
           element={<Upcoming title="Pitch Analytics & Heatmaps" note="Heatmaps and fitness charts arrive in phase 5." />}
         />
-        <Route
-          path="integrations"
-          element={
-            <Upcoming
-              title="Integrations / Import"
-              note="Importing watch files arrives in phase 4, and Strava in phase 6."
-            />
-          }
-        />
+        <Route path="integrations" element={<ImportPage />} />
         <Route path="settings">
           <Route index element={<SettingsPage />} />
           <Route path=":key" element={<SettingsPage />} />

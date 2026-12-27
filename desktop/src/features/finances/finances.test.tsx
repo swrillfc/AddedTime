@@ -166,7 +166,7 @@ test('an expense keeps its receipt, and deleting it removes the copy', async () 
   const { called } = mockBackend(undefined, {
     add_receipt: () => PDF,
     open_receipt: () => null,
-    delete_receipts: () => null,
+    delete_files: () => null,
   })
   await saveExpense(db, { ...emptyExpense(), categoryId: '1', vendor: 'Inn', amount: '120' })
   renderApp('/finances/expenses', db)
@@ -177,7 +177,7 @@ test('an expense keeps its receipt, and deleting it removes the copy', async () 
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
   await user.click(await button('Delete Inn'))
   await user.click(screen.getByRole('button', { name: 'Delete' }))
-  await waitFor(() => expect(called('delete_receipts')[0].args).toEqual({ relPaths: [PDF.relPath] }))
+  await waitFor(() => expect(called('delete_files')[0].args).toEqual({ relPaths: [PDF.relPath] }))
   expect(await listExpenses(db, YEAR)).toEqual([])
 })
 

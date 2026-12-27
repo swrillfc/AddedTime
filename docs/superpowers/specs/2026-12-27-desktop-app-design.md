@@ -33,7 +33,7 @@ desktop/
     db/                       client.ts, batch.ts, one query file per area
     domain/                   pure TypeScript, unit tested, no React or Tauri imports
       tax/  fees/  reports/  filters/  telemetry/  pitch/
-    workers/                  import.worker.ts, heatmap.worker.ts
+    workers/                  heatmap.worker.ts
     features/                 dashboard/ matches/ finances/ pitch/ integrations/ settings/
     components/ui/            shadcn/ui
   src-tauri/
@@ -75,7 +75,7 @@ keyring = "4"          # feature flags for the macOS Keychain to be confirmed at
 | UI | `react` 19, `react-dom` 19, `react-router` 8, `tailwindcss` 4, `lucide-react`, shadcn/ui (copied into the repo) |
 | State and forms | `zustand` 5, `@tanstack/react-query` 5, `@tanstack/react-table` 9, `react-hook-form` 7, `zod` 4 |
 | Charts and map | `recharts` 3, `leaflet` 1.9 |
-| Import and export | `fit-file-parser` 7, `fast-xml-parser` 5, `write-excel-file` 4 |
+| Import and export | `fit-file-parser` 7 (GPX and TCX are read by the webview's own XML parser; six hours of points are quick enough without a worker), `write-excel-file` 4 |
 | Dev | `@tauri-apps/cli` 2.13, `vite` 8, `@vitejs/plugin-react` 6, `@tailwindcss/vite` 4, `typescript` 7, `vitest` 5 |
 
 `write-excel-file` replaces the usual `exceljs`, whose last release was in 2024.

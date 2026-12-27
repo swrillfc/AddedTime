@@ -113,6 +113,15 @@ Calculated on this Mac from the matches you worked, and narrowed by the same fil
 
 You can also ask a question in plain words, such as "How many cautions for dissent last year?". Apple's on-device model turns the question into search settings and the app does the counting, so the numbers never come from the model. The line under each answer says what was counted. This needs an Apple silicon Mac with macOS 26 or later and Apple Intelligence. Nothing leaves your Mac.
 
+## Watch files
+
+Under Integrations / Import, choose FIT, GPX or TCX files. The app proposes the match each recording ran through, from the kickoff time and the length of the halves, and you can change that before or after importing. One recording can cover several matches.
+
+- FIT is the best choice when there is one: it holds everything the watch measured. On the Garmin Connect website, Export Original gives a ZIP with the FIT file inside.
+- A recording that is already there is left out, also when it comes in another format.
+- The original file is kept in the data folder and in your backups, so it can be read again later.
+- The Apple Watch does not save files itself, so it needs an app that exports workouts.
+
 ## Appearance
 
 Under Settings, Appearance: Dark (to begin with), Light, or Auto, which follows the Mac.
